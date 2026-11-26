@@ -48,7 +48,8 @@ app.*.map.json
 .widget_preview/
 
 # Local build-time configuration (never commit real keys)
-/env/dev.json
+/env/*.json
+!/env/example.json
 
 # Supabase CLI install + local link state
 /node_modules/
