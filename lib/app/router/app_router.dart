@@ -5,6 +5,7 @@ import '../../features/admin/presentation/admin_home_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/cart/presentation/cart_screen.dart';
+import '../../features/home/presentation/category_browse_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/orders/presentation/orders_screen.dart';
 import '../../features/startup/presentation/startup_screen.dart';
@@ -35,6 +36,10 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: AppRoutes.cart, builder: (_, _) => const CartScreen()),
       GoRoute(path: AppRoutes.orders, builder: (_, _) => const OrdersScreen()),
+      GoRoute(
+        path: AppRoutes.categories,
+        builder: (_, _) => const CategoryBrowseScreen(),
+      ),
     ],
   );
   return router;

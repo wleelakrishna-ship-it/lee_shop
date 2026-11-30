@@ -18,4 +18,7 @@ abstract class ProfileRepository {
 
   /// Returns whether the current user is an admin.
   Future<bool> isAdmin();
+
+  /// Returns all profiles with the admin role.
+  Future<List<ProfileModel>> getAdminProfiles();
 }

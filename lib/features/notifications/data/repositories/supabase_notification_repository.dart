@@ -39,4 +39,21 @@ class SupabaseNotificationRepository implements NotificationRepository {
         .update({'is_read': true})
         .eq('is_read', false);
   }
+
+  @override
+  Future<void> createNotification({
+    required String userId,
+    required String title,
+    required String body,
+    required String type,
+    required Map<String, dynamic> payload,
+  }) async {
+    await _client.from('notifications').insert({
+      'user_id': userId,
+      'title': title,
+      'body': body,
+      'type': type,
+      'payload': payload,
+    });
+  }
 }

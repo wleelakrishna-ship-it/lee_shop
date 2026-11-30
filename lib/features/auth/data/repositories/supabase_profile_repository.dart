@@ -64,4 +64,15 @@ class SupabaseProfileRepository implements ProfileRepository {
         .maybeSingle();
     return data?['role'] == 'admin';
   }
+
+  @override
+  Future<List<ProfileModel>> getAdminProfiles() async {
+    final List<dynamic> data = await _client
+        .from('profiles')
+        .select()
+        .eq('role', 'admin');
+    return data
+        .map((e) => ProfileModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
 }

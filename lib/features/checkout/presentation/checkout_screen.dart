@@ -14,6 +14,7 @@ import '../../cart/presentation/providers/cart_notifier.dart';
 import '../../orders/data/models/order_model.dart';
 import '../../orders/presentation/providers/order_providers.dart';
 import '../../settings/presentation/providers/settings_providers.dart';
+import '../../notifications/presentation/providers/notification_providers.dart';
 import 'order_confirmation_screen.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
@@ -198,6 +199,47 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         );
       }
       await orderRepo.addOrderItems(orderItems);
+
+      // Notify admin(s) of the new order.
+      try {
+        final profileRepo = ref.read(profileRepositoryProvider);
+        final notificationRepo = ref.read(notificationRepositoryProvider);
+        if (profileRepo != null && notificationRepo != null) {
+          final adminProfiles = await profileRepo.getAdminProfiles();
+          final customerProfile = await profileRepo.getProfile(userId);
+          final items = cart.lines.map((line) {
+            return {
+              'product_name': line.product.name,
+              'quantity': line.item.quantity,
+              'unit': line.product.unit.name,
+              'line_total_paise': line.lineTotalPaise,
+            };
+          }).toList();
+          final payload = <String, dynamic>{
+            'order_id': order.id,
+            'order_number': order.orderNumber,
+            'customer_name': customerProfile?.fullName ?? 'Customer',
+            'customer_email': '',
+            'fulfillment': _fulfillment.name,
+            'payment_method': _payment.name,
+            'total_paise': order.totalPaise,
+            'items': items,
+          };
+          for (final admin in adminProfiles) {
+            await notificationRepo.createNotification(
+              userId: admin.id,
+              title: 'New Order Placed',
+              body:
+                  'Order #${order.orderNumber} has been placed by '
+                  '${customerProfile?.fullName ?? 'a customer'}.',
+              type: 'order_placed',
+              payload: payload,
+            );
+          }
+        }
+      } catch (_) {
+        // Notification failure must not roll back the order.
+      }
 
       await ref.read(cartNotifierProvider.notifier).clear();
 
