@@ -29,9 +29,10 @@ class _AuthStateListenable extends ChangeNotifier {
 // Add this helper function
 bool isAuthRoute(String path) {
   return path == AppRoutes.login ||
-         path == AppRoutes.register ||
-         path == AppRoutes.forgotPassword;
+      path == AppRoutes.register ||
+      path == AppRoutes.forgotPassword;
 }
+
 /// Single source of truth for the app router.
 final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((ref) {
   final authListenable = _AuthStateListenable();
@@ -49,23 +50,15 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: AppRoutes.login,
     refreshListenable: authListenable,
     redirect: (context, state) {
-    final bool loggedIn = isLoggedIn();
-    final String location = state.matchedLocation;
+      final bool loggedIn = isLoggedIn();
+      final String location = state.matchedLocation;
 
-    // Not logged in → force to login (except auth routes themselves).
-    if (!loggedIn && !isAuthRoute(location)) {
-      return AppRoutes.login;
-    }
-
-    // If user is logged in and trying to go to /admin
-    if (loggedIn && location == AppRoutes.admin) {
-      final role = ref.watch(authNotifierProvider).value?.role.name;
-      if (role != 'admin') {
-        return AppRoutes.home; // or AppRoutes.categories
+      // Not logged in → force to login (except auth routes themselves).
+      if (!loggedIn && !isAuthRoute(location)) {
+        return AppRoutes.login;
       }
-    }
 
-    return null;
+      return null;
     },
     routes: <RouteBase>[
       GoRoute(path: AppRoutes.home, builder: (_, _) => const HomeScreen()),
