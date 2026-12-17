@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/format/money.dart';
+import '../../../core/models/enums.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../../auth/data/models/address_model.dart';
 import '../../auth/presentation/providers/auth_providers.dart';
@@ -24,11 +25,41 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   AddressModel? _address;
   bool _loading = true;
   String? _error;
+  OrderModel? _order;
 
   @override
   void initState() {
     super.initState();
+    _order = widget.order;
     _load();
+  }
+
+  Future<void> _cancelOrder() async {
+    final repo = ref.read(orderRepositoryProvider);
+    if (repo == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Supabase is not configured.')),
+      );
+      return;
+    }
+    try {
+      final updated = await repo.updateOrderStatus(
+        _order!.id,
+        OrderStatus.cancelled,
+      );
+      if (!mounted) return;
+      setState(() {
+        _order = updated;
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Order cancelled.')));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to cancel order: $e')));
+      }
+    }
   }
 
   Future<void> _load() async {
@@ -41,10 +72,10 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       return;
     }
     try {
-      final items = await repo.getOrderItems(widget.order.id);
-      final payments = await repo.getPaymentRecords(widget.order.id);
+      final items = await repo.getOrderItems(_order!.id);
+      final payments = await repo.getPaymentRecords(_order!.id);
       AddressModel? address;
-      final addressId = widget.order.deliveryAddressId;
+      final addressId = _order!.deliveryAddressId;
       final addressRepo = ref.read(addressRepositoryProvider);
       if (addressId != null && addressRepo != null) {
         address = await addressRepo.getAddress(addressId);
@@ -67,9 +98,27 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final OrderModel order = widget.order;
+    final OrderModel order = _order!;
     return Scaffold(
-      appBar: AppBar(title: Text(order.orderNumber)),
+      appBar: AppBar(
+        title: Text(order.orderNumber),
+        actions: [
+          if (isCancellableOrder(order.status))
+            IconButton(
+              tooltip: 'Cancel Order',
+              icon: const Icon(Icons.cancel),
+              onPressed: () async {
+                final bool confirmed = await confirmCancelOrder(
+                  context,
+                  order.orderNumber,
+                );
+                if (confirmed) {
+                  await _cancelOrder();
+                }
+              },
+            ),
+        ],
+      ),
       body: _loading
           ? const LoadingView()
           : _error != null

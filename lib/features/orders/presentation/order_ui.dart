@@ -62,3 +62,33 @@ Color orderStatusColor(BuildContext context, OrderStatus status) {
       return colors.error;
   }
 }
+
+bool isCancellableOrder(OrderStatus status) {
+  return status == OrderStatus.pending ||
+      status == OrderStatus.confirmed ||
+      status == OrderStatus.preparing;
+}
+
+Future<bool> confirmCancelOrder(
+  BuildContext context,
+  String orderNumber,
+) async {
+  final bool? confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Cancel order'),
+      content: Text('Cancel order $orderNumber? This cannot be undone.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Keep order'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Cancel order'),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
+}

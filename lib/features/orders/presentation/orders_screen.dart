@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/format/money.dart';
+import '../../../core/models/enums.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../../auth/presentation/providers/auth_providers.dart';
@@ -55,6 +56,45 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _refresh() async {
+    final userId = ref.read(authNotifierProvider).value?.id;
+    final repo = ref.read(orderRepositoryProvider);
+    if (userId == null || repo == null) return;
+    try {
+      final orders = await repo.getOrders(userId: userId);
+      if (!mounted) return;
+      setState(() => _orders = orders);
+    } catch (_) {
+      // Keep the current list if a background refresh fails.
+    }
+  }
+
+  Future<void> _cancelOrder(OrderModel order) async {
+    final repo = ref.read(orderRepositoryProvider);
+    if (repo == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Supabase is not configured.')),
+      );
+      return;
+    }
+    try {
+      final updated = await repo.updateOrderStatus(
+        order.id,
+        OrderStatus.cancelled,
+      );
+      if (!mounted) return;
+      setState(() {
+        _orders = _orders.map((o) => o.id == updated.id ? updated : o).toList();
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Order cancelled.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Failed to cancel order: $e')));
     }
   }
 
@@ -135,15 +175,40 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                           ],
                         ),
                       ),
-                      trailing: Text(
-                        Money.formatPaise(order.totalPaise),
-                        style: Theme.of(context).textTheme.titleMedium,
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            Money.formatPaise(order.totalPaise),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          if (isCancellableOrder(order.status)) ...[
+                            const SizedBox(width: 8),
+                            TextButton(
+                              onPressed: () async {
+                                final bool confirmed = await confirmCancelOrder(
+                                  context,
+                                  order.orderNumber,
+                                );
+                                if (confirmed) {
+                                  await _cancelOrder(order);
+                                }
+                              },
+                              child: const Text('Cancel'),
+                            ),
+                          ],
+                        ],
                       ),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => OrderDetailScreen(order: order),
-                        ),
-                      ),
+                      onTap: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => OrderDetailScreen(order: order),
+                          ),
+                        );
+                        if (mounted) {
+                          await _refresh();
+                        }
+                      },
                     ),
                   );
                 },
