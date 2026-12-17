@@ -9,6 +9,7 @@ import '../../../core/format/money.dart';
 import '../../../core/models/enums.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/price_text.dart';
+import '../../../core/widgets/weight_quantity_selector.dart';
 
 class ProductDetailScreen extends ConsumerStatefulWidget {
   const ProductDetailScreen({super.key, required this.product});
@@ -30,16 +31,11 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
 
   bool get _isPiece => product.unit == ProductUnit.piece;
 
-  double get _step {
-    if (_isPiece) return 1;
-    if (product.unit == ProductUnit.gram) return 50;
-    return 0.25;
-  }
-
   @override
   void initState() {
     super.initState();
-    _quantity = _step;
+    // Default to 1 kg for weight products, 1 for pieces.
+    _quantity = _isPiece ? 1.0 : 1.0;
     _loadStock();
   }
 
@@ -200,30 +196,41 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    IconButton.filledTonal(
-                      onPressed: _quantity <= _step
-                          ? null
-                          : () => setState(() => _quantity -= _step),
-                      icon: const Icon(Icons.remove),
-                    ),
-                    Expanded(
-                      child: Center(
-                        child: Text(
-                          _quantityLabel,
-                          style: Theme.of(context).textTheme.titleLarge,
+                if (_isPiece)
+                  Row(
+                    children: [
+                      IconButton.filledTonal(
+                        onPressed: _quantity <= 1
+                            ? null
+                            : () => setState(() => _quantity -= 1),
+                        icon: const Icon(Icons.remove),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            _quantityLabel,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
                         ),
                       ),
+                      IconButton.filledTonal(
+                        onPressed: _stock != null && _quantity + 1 > _stock!
+                            ? null
+                            : () => setState(() => _quantity += 1),
+                        icon: const Icon(Icons.add),
+                      ),
+                    ],
+                  )
+                else
+                  Center(
+                    child: WeightQuantitySelector(
+                      initialValue: _quantity,
+                      unit: product.unit.name,
+                      min: 0.1,
+                      step: product.unit == ProductUnit.gram ? 50 : 0.25,
+                      onChanged: (v) => setState(() => _quantity = v),
                     ),
-                    IconButton.filledTonal(
-                      onPressed: _stock != null && _quantity + _step > _stock!
-                          ? null
-                          : () => setState(() => _quantity += _step),
-                      icon: const Icon(Icons.add),
-                    ),
-                  ],
-                ),
+                  ),
                 const SizedBox(height: 8),
                 Text(
                   'Line total: '

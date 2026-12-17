@@ -75,4 +75,15 @@ class SupabaseProfileRepository implements ProfileRepository {
         .map((e) => ProfileModel.fromJson(e as Map<String, dynamic>))
         .toList();
   }
+
+  @override
+  Future<void> deactivateProfile(String userId) async {
+    await _client
+        .from('profiles')
+        .update({
+          'is_active': false,
+          'updated_at': DateTime.now().toIso8601String(),
+        })
+        .eq('id', userId);
+  }
 }

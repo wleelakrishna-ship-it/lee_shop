@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
-import '../../../core/widgets/app_button.dart';
 import '../../auth/presentation/providers/auth_providers.dart';
 import '../../cart/presentation/cart_screen.dart';
 import '../../cart/presentation/providers/cart_notifier.dart';
@@ -11,6 +10,7 @@ import '../../orders/presentation/orders_screen.dart';
 import 'category_browse_screen.dart';
 
 /// Storefront home for customers.
+/// Shows categories, cart, and orders all on one screen.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -47,101 +47,33 @@ class HomeScreen extends ConsumerWidget {
               if (context.mounted) context.go(AppRoutes.login);
             },
           ),
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings),
+            onPressed: () => context.go(AppRoutes.settings),
+          ),
         ],
       ),
-      body: ListView(
+      body: Padding(
         padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            color: Theme.of(context).colorScheme.primaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Welcome to Lee_shop',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Fresh products sold by weight or piece. '
-                    'Choose delivery or store pickup at checkout.',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 16),
-                  AppButton(
-                    label: 'Browse categories',
-                    icon: Icons.storefront,
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const CategoryBrowseScreen(),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Browse categories',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: Card(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const CartScreen()),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          const Icon(Icons.shopping_cart_outlined, size: 32),
-                          const SizedBox(height: 8),
-                          Text(
-                            'My cart',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          Text(
-                            cartCount == 0
-                                ? 'Empty'
-                                : '$cartCount item${cartCount == 1 ? '' : 's'}',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Card(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const OrdersScreen()),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          const Icon(Icons.receipt_long_outlined, size: 32),
-                          const SizedBox(height: 8),
-                          Text(
-                            'My orders',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const Text('Track status'),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
+            const SizedBox(height: 16),
+            const Text(
+              'Fresh products sold by weight or piece. '
+              'Choose delivery or store pickup at checkout.',
+              style: TextStyle(color: Colors.grey, fontSize: 14),
+            ),
+            const SizedBox(height: 24),
+            // Category browse grid
+            Expanded(child: CategoryBrowseScreen()),
+          ],
+        ),
       ),
     );
   }

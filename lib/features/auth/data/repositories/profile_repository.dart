@@ -21,4 +21,7 @@ abstract class ProfileRepository {
 
   /// Returns all profiles with the admin role.
   Future<List<ProfileModel>> getAdminProfiles();
+
+  /// Deactivates (soft-deletes) the profile for the given user id.
+  Future<void> deactivateProfile(String userId);
 }

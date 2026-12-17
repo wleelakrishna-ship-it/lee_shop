@@ -70,7 +70,7 @@ class SupabaseAuthRepository implements AuthRepository {
   }) async {
     try {
       final AuthResponse response = await _client.auth.signInWithPassword(
-        email: email,
+        email: email.trim(),
         password: password,
       );
 
@@ -79,7 +79,13 @@ class SupabaseAuthRepository implements AuthRepository {
         throw const AuthFailureException('Sign in failed. Please try again.');
       }
 
-      ProfileModel? profile = await _profileRepository.getProfile(user.id);
+      // Load profile; if it fails, still allow sign-in with a default profile.
+      ProfileModel? profile;
+      try {
+        profile = await _profileRepository.getProfile(user.id);
+      } catch (_) {
+        profile = null;
+      }
       profile ??= await _profileRepository.createProfile(
         id: user.id,
         fullName: user.userMetadata?['full_name'] as String? ?? '',
@@ -94,6 +100,17 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async {
     await _client.auth.signOut();
+  }
+
+  @override
+  Future<void> resetPassword({required String email}) async {
+    try {
+      // No redirectTo — Supabase uses the project's Site URL from
+      // Authentication → URL Configuration → Site URL.
+      await _client.auth.resetPasswordForEmail(email.trim());
+    } on AuthException catch (e) {
+      throw AuthFailureException(_friendlyAuthMessage(e.message), cause: e);
+    }
   }
 
   String _friendlyAuthMessage(String message) {

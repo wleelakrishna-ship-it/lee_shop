@@ -11,7 +11,9 @@ import '../../../../core/widgets/loading_view.dart';
 import 'providers/auth_providers.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.resetComplete = false});
+
+  final bool resetComplete;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -21,6 +23,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.resetComplete) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Password reset link sent. Check your email.'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -50,7 +69,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             if (profile.role == UserRole.admin) {
               context.go(AppRoutes.admin);
             } else {
-              context.go(AppRoutes.home);
+              // Non-admin → show categories screen as home screen
+              context.go(AppRoutes.categories);
             }
           }
         },
@@ -87,7 +107,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       validator: (v) =>
                           v == null || v.isEmpty ? 'Enter password' : null,
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => context.go(AppRoutes.forgotPassword),
+                        child: const Text('Forgot password?'),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     AppButton(onPressed: _submit, label: 'Sign in'),
                     const SizedBox(height: 16),
                     TextButton(

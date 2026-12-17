@@ -10,11 +10,7 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: LeeShopApp()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Your neighbourhood store, delivered.'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(AppButton, 'Continue'));
-    await tester.pumpAndSettle();
-
+    // App now goes directly to login screen (startup screen removed)
     expect(find.text('Create an account'), findsOneWidget);
   });
 }

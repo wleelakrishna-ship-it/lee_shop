@@ -114,7 +114,21 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     final bool isDelivery = _fulfillment == FulfillmentType.delivery;
     final bool usingNewAddress = _addressChoice == _newAddress;
+
+    // Delivery requires an address (existing or new).
+    if (isDelivery && !usingNewAddress && _addressChoice.isEmpty) {
+      _showError('Please select a delivery address.');
+      return;
+    }
+
+    // New address form must be valid; phone is always required for delivery.
     if (isDelivery && usingNewAddress && !_formKey.currentState!.validate()) {
+      return;
+    }
+
+    // Phone required for delivery even when using a saved address.
+    if (isDelivery && !usingNewAddress && _phone.text.trim().isEmpty) {
+      _showError('Phone number is required for delivery orders.');
       return;
     }
 
@@ -384,11 +398,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   const SizedBox(height: 8),
                   AppTextField(
                     controller: _phone,
-                    label: 'Phone (optional)',
+                    label: 'Phone (required for delivery)',
                     keyboardType: TextInputType.phone,
                     validator: (v) {
                       final String phone = v?.trim() ?? '';
-                      if (phone.isEmpty) return null;
+                      if (phone.isEmpty) {
+                        return 'Phone number is required';
+                      }
                       if (!RegExp(r'^\d{10}$').hasMatch(phone)) {
                         return 'Enter a 10-digit phone number';
                       }

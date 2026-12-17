@@ -6,6 +6,7 @@ import '../../../core/models/enums.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/weight_quantity_selector.dart';
 import '../../catalog/presentation/providers/catalog_providers.dart';
 import '../../checkout/presentation/checkout_screen.dart';
 import '../data/models/cart_line.dart';
@@ -180,43 +181,72 @@ class _CartLineTile extends ConsumerWidget {
                     'Line total: ${Money.formatPaise(line.lineTotalPaise)}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  Row(
-                    children: [
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.remove_circle_outline),
-                        onPressed: () {
-                          final double next = line.item.quantity - _step;
-                          ref
+                  if (line.product.unit == ProductUnit.piece)
+                    Row(
+                      children: [
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.remove_circle_outline),
+                          onPressed: () {
+                            final double next = line.item.quantity - 1;
+                            if (next >= 1) {
+                              ref
+                                  .read(cartNotifierProvider.notifier)
+                                  .updateQuantity(line, next);
+                            }
+                          },
+                        ),
+                        Text(
+                          '${_formatQty(line.item.quantity)} ${line.product.unit.name}',
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.add_circle_outline),
+                          onPressed: atMax
+                              ? null
+                              : () {
+                                  final double next = line.item.quantity + 1;
+                                  ref
+                                      .read(cartNotifierProvider.notifier)
+                                      .updateQuantity(line, next);
+                                },
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          tooltip: 'Remove',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => ref
                               .read(cartNotifierProvider.notifier)
-                              .updateQuantity(line, next);
-                        },
-                      ),
-                      Text(
-                        '${_formatQty(line.item.quantity)} ${line.product.unit.name}',
-                      ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.add_circle_outline),
-                        onPressed: atMax
-                            ? null
-                            : () {
-                                final double next = line.item.quantity + _step;
-                                ref
-                                    .read(cartNotifierProvider.notifier)
-                                    .updateQuantity(line, next);
-                              },
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        tooltip: 'Remove',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => ref
-                            .read(cartNotifierProvider.notifier)
-                            .removeItem(line),
-                      ),
-                    ],
-                  ),
+                              .removeItem(line),
+                        ),
+                      ],
+                    )
+                  else
+                    Row(
+                      children: [
+                        WeightQuantitySelector(
+                          initialValue: line.item.quantity,
+                          unit: line.product.unit.name,
+                          min: 0.1,
+                          step: line.product.unit == ProductUnit.gram
+                              ? 50
+                              : 0.25,
+                          onChanged: (v) {
+                            ref
+                                .read(cartNotifierProvider.notifier)
+                                .updateQuantity(line, v);
+                          },
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          tooltip: 'Remove',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => ref
+                              .read(cartNotifierProvider.notifier)
+                              .removeItem(line),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),

@@ -120,6 +120,28 @@ class AuthNotifier extends Notifier<AsyncValue<ProfileModel?>> {
     state = const AsyncValue.data(null);
   }
 
+  Future<void> resetPassword({required String email}) async {
+    final authRepo = _authRepository;
+    if (authRepo == null) {
+      throw Exception('Supabase is not configured.');
+    }
+    await authRepo.resetPassword(email: email);
+  }
+
+  Future<void> deactivateAccount() async {
+    final authRepo = _authRepository;
+    final profileRepo = _profileRepository;
+    final userId = _authRepository?.currentUserId;
+    if (authRepo == null || profileRepo == null || userId == null) {
+      throw Exception('Supabase is not configured or user is not signed in.');
+    }
+    // Soft-delete the profile (mark inactive) instead of hard deleting from auth
+    await profileRepo.deactivateProfile(userId);
+    // Sign out the user
+    await authRepo.signOut();
+    state = const AsyncValue.data(null);
+  }
+
   bool get isAdmin => state.value?.role == UserRole.admin;
 }
 

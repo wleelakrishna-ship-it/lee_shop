@@ -11,6 +11,7 @@ class ProfileModel {
     required this.role,
     required this.createdAt,
     required this.updatedAt,
+    this.isActive = true,
   });
 
   final String id;
@@ -19,15 +20,17 @@ class ProfileModel {
   final UserRole role;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final bool isActive;
 
   factory ProfileModel.fromJson(Map<String, dynamic> json) {
     return ProfileModel(
       id: json['id'] as String,
       fullName: json['full_name'] as String,
       phone: json['phone'] as String?,
-      role: _roleFromString(json['role'] as String),
+      role: _roleFromString(json['role'] as String? ?? 'customer'),
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
+      isActive: json['is_active'] as bool? ?? true,
     );
   }
 
@@ -38,9 +41,15 @@ class ProfileModel {
     'role': role.name,
     'created_at': createdAt.toIso8601String(),
     'updated_at': updatedAt.toIso8601String(),
+    'is_active': isActive,
   };
 
-  ProfileModel copyWith({String? fullName, String? phone, UserRole? role}) {
+  ProfileModel copyWith({
+    String? fullName,
+    String? phone,
+    UserRole? role,
+    bool? isActive,
+  }) {
     return ProfileModel(
       id: id,
       fullName: fullName ?? this.fullName,
@@ -48,6 +57,7 @@ class ProfileModel {
       role: role ?? this.role,
       createdAt: createdAt,
       updatedAt: DateTime.now(),
+      isActive: isActive ?? this.isActive,
     );
   }
 
