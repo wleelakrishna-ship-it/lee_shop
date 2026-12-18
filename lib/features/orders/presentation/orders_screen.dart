@@ -172,32 +172,31 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                               'Placed ${_formatDate(order.createdAt)}',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
+                            if (isCancellableOrder(order.status)) ...[
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton(
+                                  onPressed: () async {
+                                    final bool confirmed =
+                                        await confirmCancelOrder(
+                                          context,
+                                          order.orderNumber,
+                                        );
+                                    if (confirmed) {
+                                      await _cancelOrder(order);
+                                    }
+                                  },
+                                  child: const Text('Cancel'),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            Money.formatPaise(order.totalPaise),
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          if (isCancellableOrder(order.status)) ...[
-                            const SizedBox(width: 8),
-                            TextButton(
-                              onPressed: () async {
-                                final bool confirmed = await confirmCancelOrder(
-                                  context,
-                                  order.orderNumber,
-                                );
-                                if (confirmed) {
-                                  await _cancelOrder(order);
-                                }
-                              },
-                              child: const Text('Cancel'),
-                            ),
-                          ],
-                        ],
+                      trailing: Text(
+                        Money.formatPaise(order.totalPaise),
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                       onTap: () async {
                         await Navigator.of(context).push(
