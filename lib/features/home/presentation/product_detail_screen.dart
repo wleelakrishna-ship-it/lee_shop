@@ -8,6 +8,7 @@ import '../../catalog/presentation/providers/catalog_providers.dart';
 import '../../../core/format/money.dart';
 import '../../../core/models/enums.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/piece_quantity_selector.dart';
 import '../../../core/widgets/price_text.dart';
 import '../../../core/widgets/weight_quantity_selector.dart';
 
@@ -197,29 +198,14 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                 ),
                 const SizedBox(height: 8),
                 if (_isPiece)
-                  Row(
-                    children: [
-                      IconButton.filledTonal(
-                        onPressed: _quantity <= 1
-                            ? null
-                            : () => setState(() => _quantity -= 1),
-                        icon: const Icon(Icons.remove),
-                      ),
-                      Expanded(
-                        child: Center(
-                          child: Text(
-                            _quantityLabel,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                        ),
-                      ),
-                      IconButton.filledTonal(
-                        onPressed: _stock != null && _quantity + 1 > _stock!
-                            ? null
-                            : () => setState(() => _quantity += 1),
-                        icon: const Icon(Icons.add),
-                      ),
-                    ],
+                  Center(
+                    child: PieceQuantitySelector(
+                      initialValue: _quantity,
+                      unit: product.unit.name,
+                      min: 1,
+                      step: 1,
+                      onChanged: (v) => setState(() => _quantity = v),
+                    ),
                   )
                 else
                   Center(
