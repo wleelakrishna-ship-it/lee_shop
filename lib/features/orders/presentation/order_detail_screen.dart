@@ -6,6 +6,8 @@ import '../../../core/models/enums.dart';
 import '../../../core/widgets/loading_view.dart';
 import '../../auth/data/models/address_model.dart';
 import '../../auth/presentation/providers/auth_providers.dart';
+import '../../reviews/data/models/review_model.dart';
+import '../../reviews/presentation/providers/review_providers.dart';
 import '../data/models/order_model.dart';
 import 'order_ui.dart';
 import 'providers/order_providers.dart';
@@ -23,9 +25,11 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
   List<OrderItemModel> _items = const [];
   List<PaymentRecordModel> _payments = const [];
   AddressModel? _address;
+  Map<String, ReviewModel> _reviewsByProductId = const {};
   bool _loading = true;
   String? _error;
   OrderModel? _order;
+  String? _savingReviewProductId;
 
   @override
   void initState() {
@@ -62,6 +66,148 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
     }
   }
 
+  Future<void> _showReviewDialog(OrderItemModel item) async {
+    final order = _order;
+    final userId = ref.read(authNotifierProvider).value?.id;
+    final reviewRepo = ref.read(reviewRepositoryProvider);
+    if (order == null || userId == null || reviewRepo == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please sign in to review this product.')),
+      );
+      return;
+    }
+
+    final existing = _reviewsByProductId[item.productId];
+    int selectedRating = existing?.rating ?? 5;
+    final commentController = TextEditingController(
+      text: existing?.comment ?? '',
+    );
+    String? validationError;
+
+    final bool? shouldSave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            return AlertDialog(
+              title: Text(existing == null ? 'Review product' : 'Edit review'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.productName,
+                      style: Theme.of(dialogContext).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Rating'),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: List<Widget>.generate(5, (index) {
+                        final value = index + 1;
+                        return IconButton(
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          tooltip: '$value star${value == 1 ? '' : 's'}',
+                          onPressed: () {
+                            setDialogState(() {
+                              selectedRating = value;
+                              validationError = null;
+                            });
+                          },
+                          icon: Icon(
+                            value <= selectedRating
+                                ? Icons.star
+                                : Icons.star_border,
+                            color: Colors.amber.shade700,
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: commentController,
+                      maxLines: 3,
+                      maxLength: 500,
+                      decoration: const InputDecoration(
+                        labelText: 'Comment (optional)',
+                        hintText: 'How was the product?',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    if (validationError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        validationError!,
+                        style: TextStyle(
+                          color: Theme.of(dialogContext).colorScheme.error,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    if (selectedRating < 1 || selectedRating > 5) {
+                      setDialogState(() {
+                        validationError = 'Please select a rating.';
+                      });
+                      return;
+                    }
+                    Navigator.pop(dialogContext, true);
+                  },
+                  child: const Text('Submit'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    final comment = commentController.text.trim();
+    commentController.dispose();
+    if (shouldSave != true || !mounted) return;
+
+    setState(() => _savingReviewProductId = item.productId);
+    try {
+      final saved = await reviewRepo.upsertReview(
+        productId: item.productId,
+        userId: userId,
+        orderId: order.id,
+        rating: selectedRating,
+        comment: comment.isEmpty ? null : comment,
+      );
+      if (!mounted) return;
+      setState(() {
+        _reviewsByProductId = {..._reviewsByProductId, item.productId: saved};
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            existing == null ? 'Review submitted.' : 'Review updated.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not save review: $e')));
+    } finally {
+      if (mounted) {
+        setState(() => _savingReviewProductId = null);
+      }
+    }
+  }
+
   Future<void> _load() async {
     final repo = ref.read(orderRepositoryProvider);
     if (repo == null) {
@@ -80,11 +226,13 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
       if (addressId != null && addressRepo != null) {
         address = await addressRepo.getAddress(addressId);
       }
+      final reviewsByProductId = await _loadMyReviewsForOrder();
       if (!mounted) return;
       setState(() {
         _items = items;
         _payments = payments;
         _address = address;
+        _reviewsByProductId = reviewsByProductId;
         _loading = false;
       });
     } catch (e) {
@@ -93,6 +241,26 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
         _error = e.toString();
         _loading = false;
       });
+    }
+  }
+
+  Future<Map<String, ReviewModel>> _loadMyReviewsForOrder() async {
+    final order = _order;
+    if (order == null || !isReviewableOrder(order.status)) {
+      return const {};
+    }
+    final userId = ref.read(authNotifierProvider).value?.id;
+    final reviewRepo = ref.read(reviewRepositoryProvider);
+    if (userId == null || reviewRepo == null) return const {};
+    try {
+      final reviews = await reviewRepo.getMyOrderReviews(
+        orderId: order.id,
+        userId: userId,
+      );
+      return {for (final review in reviews) review.productId: review};
+    } catch (_) {
+      // Reviews are optional; keep the order details usable.
+      return const {};
     }
   }
 
@@ -179,14 +347,39 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                     child: Column(
                       children: [
                         for (final item in _items)
-                          ListTile(
-                            title: Text(item.productName),
-                            subtitle: Text(
-                              '${_formatQty(item.quantity)} ${item.unit.name} '
-                              '× ${Money.formatPaise(item.unitPricePaise)}',
-                            ),
-                            trailing: Text(
-                              Money.formatPaise(item.lineTotalPaise),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                ListTile(
+                                  title: Text(item.productName),
+                                  subtitle: Text(
+                                    '${_formatQty(item.quantity)} ${item.unit.name} '
+                                    '× ${Money.formatPaise(item.unitPricePaise)}',
+                                  ),
+                                  trailing: Text(
+                                    Money.formatPaise(item.lineTotalPaise),
+                                  ),
+                                ),
+                                if (isReviewableOrder(order.status))
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      0,
+                                      16,
+                                      8,
+                                    ),
+                                    child: _ReviewAction(
+                                      review:
+                                          _reviewsByProductId[item.productId],
+                                      isSaving:
+                                          _savingReviewProductId ==
+                                          item.productId,
+                                      onPressed: () => _showReviewDialog(item),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         if (_items.isEmpty)
@@ -331,6 +524,75 @@ class _DetailRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ReviewAction extends StatelessWidget {
+  const _ReviewAction({
+    required this.review,
+    required this.isSaving,
+    required this.onPressed,
+  });
+
+  final ReviewModel? review;
+  final bool isSaving;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final existing = review;
+    if (existing == null) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton.icon(
+          onPressed: isSaving ? null : onPressed,
+          icon: isSaving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.star_outline),
+          label: const Text('Write review'),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            ...List<Widget>.generate(5, (index) {
+              final value = index + 1;
+              return Icon(
+                value <= existing.rating ? Icons.star : Icons.star_border,
+                size: 18,
+                color: Colors.amber.shade700,
+              );
+            }),
+            const SizedBox(width: 8),
+            Text(
+              '${existing.rating}/5',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const Spacer(),
+            TextButton(
+              onPressed: isSaving ? null : onPressed,
+              child: const Text('Edit'),
+            ),
+          ],
+        ),
+        if (existing.comment != null && existing.comment!.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              existing.comment!,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+      ],
     );
   }
 }

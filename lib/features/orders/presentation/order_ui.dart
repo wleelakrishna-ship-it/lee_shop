@@ -69,6 +69,10 @@ bool isCancellableOrder(OrderStatus status) {
       status == OrderStatus.preparing;
 }
 
+bool isReviewableOrder(OrderStatus status) {
+  return status == OrderStatus.delivered || status == OrderStatus.pickedUp;
+}
+
 Future<bool> confirmCancelOrder(
   BuildContext context,
   String orderNumber,
