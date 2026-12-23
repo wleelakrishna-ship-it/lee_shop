@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -13,6 +14,9 @@ import '../../features/home/presentation/category_browse_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/orders/presentation/orders_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../../core/widgets/coming_soon_screen.dart';
+import '../../features/worker_hiring/presentation/screens/marketplace_home_screen.dart';
+import '../../features/worker_hiring/presentation/screens/worker_registration_screen.dart';
 import 'app_routes.dart';
 
 /// Listens to Supabase auth state changes so the router re-evaluates redirects.
@@ -88,6 +92,40 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.settings,
         builder: (_, _) => const SettingsScreen(),
+      ),
+      // Work Hire marketplace. The visible entry point is behind
+      // Env.workerHiringEnabled; authorization stays server-side.
+      GoRoute(
+        path: AppRoutes.workHire,
+        builder: (_, _) => const WorkHireHomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.workHireFindWorkers,
+        builder: (_, _) => const ComingSoonScreen(
+          title: 'Find Workers',
+          description: 'Worker search and profiles are coming soon.',
+          icon: Icons.search,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.workHireRegister,
+        builder: (_, _) => const WorkerRegistrationScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.workHireMyBookings,
+        builder: (_, _) => const ComingSoonScreen(
+          title: 'My Bookings',
+          description: 'Booking history and status are coming soon.',
+          icon: Icons.event_note_outlined,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.workHireMyWorkRequests,
+        builder: (_, _) => const ComingSoonScreen(
+          title: 'My Work Requests',
+          description: 'Incoming work requests are coming soon.',
+          icon: Icons.assignment_ind_outlined,
+        ),
       ),
     ],
   );
