@@ -6,6 +6,7 @@ import '../../../core/models/enums.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_view.dart';
+import '../../../core/widgets/piece_quantity_selector.dart';
 import '../../../core/widgets/weight_quantity_selector.dart';
 import '../../catalog/presentation/providers/catalog_providers.dart';
 import '../../checkout/presentation/checkout_screen.dart';
@@ -112,17 +113,6 @@ class _CartLineTile extends ConsumerWidget {
 
   final CartLine line;
 
-  double get _step {
-    if (line.product.unit == ProductUnit.piece) return 1;
-    if (line.product.unit == ProductUnit.gram) return 50;
-    return 0.25;
-  }
-
-  static String _formatQty(double value) {
-    if (value == value.roundToDouble()) return value.toStringAsFixed(0);
-    return value.toString();
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repo = ref.watch(productRepositoryProvider);
@@ -130,9 +120,6 @@ class _CartLineTile extends ConsumerWidget {
         line.product.primaryImagePath == null || repo == null
         ? null
         : repo.getPublicImageUrl(line.product.primaryImagePath!);
-    final bool atMax =
-        line.product.stockQuantity != null &&
-        line.item.quantity + _step > line.product.stockQuantity!;
 
     return Card(
       child: Padding(
@@ -184,32 +171,16 @@ class _CartLineTile extends ConsumerWidget {
                   if (line.product.unit == ProductUnit.piece)
                     Row(
                       children: [
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.remove_circle_outline),
-                          onPressed: () {
-                            final double next = line.item.quantity - 1;
-                            if (next >= 1) {
-                              ref
-                                  .read(cartNotifierProvider.notifier)
-                                  .updateQuantity(line, next);
-                            }
+                        PieceQuantitySelector(
+                          initialValue: line.item.quantity,
+                          unit: line.product.unit.name,
+                          min: 1,
+                          step: 1,
+                          onChanged: (v) {
+                            ref
+                                .read(cartNotifierProvider.notifier)
+                                .updateQuantity(line, v);
                           },
-                        ),
-                        Text(
-                          '${_formatQty(line.item.quantity)} ${line.product.unit.name}',
-                        ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.add_circle_outline),
-                          onPressed: atMax
-                              ? null
-                              : () {
-                                  final double next = line.item.quantity + 1;
-                                  ref
-                                      .read(cartNotifierProvider.notifier)
-                                      .updateQuantity(line, next);
-                                },
                         ),
                         const Spacer(),
                         IconButton(
