@@ -57,8 +57,8 @@ CREATE POLICY "product_reviews_insert_own" ON public.product_reviews
     AND EXISTS (
       SELECT 1
       FROM public.order_items oi
-      WHERE oi.order_id = order_id
-        AND oi.product_id = product_id
+WHERE oi.order_id = product_reviews.order_id
+        AND oi.product_id = product_reviews.product_id
     )
   );
 
