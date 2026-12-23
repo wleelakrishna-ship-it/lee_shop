@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../core/config/env.dart';
 import '../../auth/presentation/providers/auth_providers.dart';
 import '../../cart/presentation/cart_screen.dart';
 import '../../cart/presentation/providers/cart_notifier.dart';
@@ -69,6 +70,25 @@ class HomeScreen extends ConsumerWidget {
               'Choose delivery or store pickup at checkout.',
               style: TextStyle(color: Colors.grey, fontSize: 14),
             ),
+            if (Env.workerHiringEnabled) ...[
+              const SizedBox(height: 16),
+              Card(
+                child: ListTile(
+                  key: const Key('home_work_hire_card'),
+                  contentPadding: const EdgeInsets.all(16),
+                  leading: const Icon(Icons.work_outline, size: 32),
+                  title: Text(
+                    'Work Hire',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  subtitle: const Text(
+                    'Find local workers or offer your skills',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(AppRoutes.workHire),
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             // Category browse grid
             Expanded(child: CategoryBrowseScreen()),

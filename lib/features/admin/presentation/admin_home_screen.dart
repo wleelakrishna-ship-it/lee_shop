@@ -12,6 +12,7 @@ import 'category_management_screen.dart';
 import 'product_management_screen.dart';
 import 'order_management_screen.dart';
 import 'store_settings_screen.dart';
+import 'worker_verification_queue_screen.dart';
 
 class AdminHomeScreen extends ConsumerWidget {
   const AdminHomeScreen({super.key});
@@ -65,6 +66,15 @@ class AdminHomeScreen extends ConsumerWidget {
                 ),
               ),
               label: 'Manage Orders',
+            ),
+            const SizedBox(height: 12),
+            AppButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const WorkerVerificationQueueScreen(),
+                ),
+              ),
+              label: 'Worker Verification',
             ),
             const SizedBox(height: 12),
             AppButton(
