@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_view.dart';
+import '../../admin/presentation/work_hire_admin_booking_detail_screen.dart';
 import '../../orders/presentation/order_detail_screen.dart';
 import '../../orders/presentation/providers/order_providers.dart';
+import '../../worker_hiring/presentation/screens/booking_detail_screen.dart';
 import '../data/models/notification_model.dart';
 import 'providers/notification_providers.dart';
 
@@ -69,7 +71,7 @@ class NotificationListScreen extends ConsumerWidget {
             return const EmptyState(
               icon: Icons.notifications_none,
               title: 'No notifications yet',
-              message: 'New orders will appear here.',
+              message: 'Updates will appear here.',
             );
           }
           return RefreshIndicator(
@@ -83,7 +85,7 @@ class NotificationListScreen extends ConsumerWidget {
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (ctx, i) => _NotificationTile(
                 notification: list[i],
-                onOpen: () => _openOrder(context, ref, list[i]),
+                onOpen: () => _openNotification(context, ref, list[i]),
               ),
             ),
           );
@@ -92,7 +94,7 @@ class NotificationListScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _openOrder(
+  Future<void> _openNotification(
     BuildContext context,
     WidgetRef ref,
     NotificationModel notification,
@@ -103,6 +105,27 @@ class NotificationListScreen extends ConsumerWidget {
             .read(notificationRepositoryProvider)
             ?.markRead(notification.id);
         ref.invalidate(notificationsProvider);
+      }
+      if (notification.isWorkHire) {
+        final String bookingId = notification.workHireBookingId;
+        if (bookingId.isEmpty) {
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Open the Work Hire section for details.'),
+            ),
+          );
+          return;
+        }
+        if (!context.mounted) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => notification.isWorkHireSupport
+                ? WorkHireAdminBookingDetailScreen(bookingId: bookingId)
+                : BookingDetailScreen(bookingId: bookingId),
+          ),
+        );
+        return;
       }
       if (notification.orderId.isEmpty) return;
       final order = await ref
@@ -120,8 +143,9 @@ class NotificationListScreen extends ConsumerWidget {
       );
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Could not open order: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open notification: $e')),
+      );
     }
   }
 }
@@ -136,6 +160,7 @@ class _NotificationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme colors = Theme.of(context).colorScheme;
     final bool unread = !notification.isRead;
+    final bool workHire = notification.isWorkHire;
     final String fulfillment = notification.fulfillment == 'pickup'
         ? 'Pickup'
         : 'Delivery';
@@ -143,11 +168,12 @@ class _NotificationTile extends StatelessWidget {
     final String items = notification.items
         .map(
           (item) =>
-              '${item.productName} × ${_formatQty(item.quantity)} ${item.unit}',
+              '${item.productName} — ${_formatQty(item.quantity)} ${item.unit}',
         )
         .join(', ');
 
     return Card(
+      key: Key('notification_tile_${notification.id}'),
       color: unread
           ? colors.primaryContainer.withValues(alpha: 0.35)
           : colors.surfaceContainerLow,
@@ -155,7 +181,11 @@ class _NotificationTile extends StatelessWidget {
         contentPadding: const EdgeInsets.all(12),
         onTap: onOpen,
         leading: Icon(
-          unread ? Icons.notifications_active : Icons.notifications_none,
+          workHire
+              ? (unread ? Icons.handyman_outlined : Icons.handyman_outlined)
+              : (unread
+                    ? Icons.notifications_active
+                    : Icons.notifications_none),
           color: unread ? colors.primary : colors.onSurfaceVariant,
         ),
         title: Row(
@@ -181,35 +211,60 @@ class _NotificationTile extends StatelessWidget {
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (notification.customerName.isNotEmpty)
-                Text(
-                  '${notification.customerName}'
-                  '${notification.customerEmail.isEmpty ? '' : ' · ${notification.customerEmail}'}',
+          child: workHire
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (notification.body.isNotEmpty)
+                      Text(
+                        notification.body,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    if (notification.bookingReference.isNotEmpty)
+                      Text(
+                        'Booking ${notification.bookingReference}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    Text(
+                      'Work Hire • ${_formatDate(notification.createdAt)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (notification.customerName.isNotEmpty)
+                      Text(
+                        '${notification.customerName}'
+                        '${notification.customerEmail.isEmpty ? '' : ' — ${notification.customerEmail}'}',
+                      ),
+                    if (items.isNotEmpty)
+                      Text(items, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    Text(
+                      '$fulfillment • $payment • ${_formatDate(notification.createdAt)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                 ),
-              if (items.isNotEmpty)
-                Text(items, maxLines: 2, overflow: TextOverflow.ellipsis),
-              Text(
-                '$fulfillment · $payment · ${_formatDate(notification.createdAt)}',
-                style: Theme.of(context).textTheme.bodySmall,
+        ),
+        trailing: workHire
+            ? const Icon(Icons.chevron_right, size: 18)
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    Money.formatPaise(notification.totalPaise),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  const Icon(Icons.chevron_right, size: 18),
+                ],
               ),
-            ],
-          ),
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              Money.formatPaise(notification.totalPaise),
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 4),
-            const Icon(Icons.chevron_right, size: 18),
-          ],
-        ),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import '../../domain/worker_skills.dart';
 import '../../domain/worker_verification_status.dart';
 
 /// A worker's marketplace profile.
@@ -14,6 +15,7 @@ class WorkerProfileModel {
     required this.mobileNumber,
     required this.primarySkill,
     this.additionalSkills = const <String>[],
+    this.workingType,
     required this.description,
     required this.expectedDailySalaryPaise,
     required this.workLocation,
@@ -37,6 +39,9 @@ class WorkerProfileModel {
   final String mobileNumber;
   final String primarySkill;
   final List<String> additionalSkills;
+
+  /// Working type selected by the worker (`Part Time` or `Full Time`).
+  final String? workingType;
   final String description;
 
   /// Integer paise.
@@ -62,13 +67,20 @@ class WorkerProfileModel {
   bool get isVisiblePublicly => status.isPublic && isAvailable;
 
   factory WorkerProfileModel.fromJson(Map<String, dynamic> json) {
+    final List<String> rawAdditionalSkills = _stringList(
+      json['additional_skills'],
+    );
+    final String? storedWorkingType = (json['working_type'] as String?)?.trim();
     return WorkerProfileModel(
       id: json['id'] as String? ?? '',
       userId: json['user_id'] as String? ?? '',
       fullName: json['full_name'] as String? ?? '',
       mobileNumber: json['mobile_number'] as String? ?? '',
       primarySkill: json['primary_skill'] as String? ?? '',
-      additionalSkills: _stringList(json['additional_skills']),
+      additionalSkills: withoutWorkingTypeMarkers(rawAdditionalSkills),
+      workingType: storedWorkingType != null && storedWorkingType.isNotEmpty
+          ? storedWorkingType
+          : decodeWorkerWorkingType(rawAdditionalSkills),
       description: json['description'] as String? ?? '',
       expectedDailySalaryPaise:
           (json['expected_daily_salary_paise'] as num?)?.toInt() ?? 0,
@@ -92,7 +104,12 @@ class WorkerProfileModel {
     'full_name': fullName,
     'mobile_number': mobileNumber,
     'primary_skill': primarySkill,
-    'additional_skills': additionalSkills,
+    'additional_skills': <String>[
+      ...withoutWorkingTypeMarkers(additionalSkills),
+      if (workingType != null && workingType!.trim().isNotEmpty)
+        encodeWorkerWorkingType(workingType!.trim()),
+    ],
+    'working_type': workingType,
     'description': description,
     'expected_daily_salary_paise': expectedDailySalaryPaise,
     'work_location': workLocation,
@@ -111,6 +128,7 @@ class WorkerProfileModel {
     String? mobileNumber,
     String? primarySkill,
     List<String>? additionalSkills,
+    Object? workingType = _unset,
     String? description,
     int? expectedDailySalaryPaise,
     String? workLocation,
@@ -129,6 +147,9 @@ class WorkerProfileModel {
       mobileNumber: mobileNumber ?? this.mobileNumber,
       primarySkill: primarySkill ?? this.primarySkill,
       additionalSkills: additionalSkills ?? this.additionalSkills,
+      workingType: identical(workingType, _unset)
+          ? this.workingType
+          : workingType as String?,
       description: description ?? this.description,
       expectedDailySalaryPaise:
           expectedDailySalaryPaise ?? this.expectedDailySalaryPaise,

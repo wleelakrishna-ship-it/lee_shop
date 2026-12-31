@@ -6,6 +6,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/env.dart';
 import '../../features/admin/presentation/admin_home_screen.dart';
+import '../../features/admin/presentation/work_hire_admin_audit_log_screen.dart';
+import '../../features/admin/presentation/work_hire_admin_booking_detail_screen.dart';
+import '../../features/admin/presentation/work_hire_admin_bookings_screen.dart';
+import '../../features/admin/presentation/work_hire_admin_disputes_screen.dart';
+import '../../features/admin/presentation/work_hire_admin_payments_screen.dart';
+import '../../features/admin/presentation/work_hire_admin_payout_readiness_screen.dart';
+import '../../features/admin/presentation/work_hire_admin_refunds_screen.dart';
+import '../../features/admin/presentation/work_hire_category_management_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
@@ -14,9 +22,20 @@ import '../../features/home/presentation/category_browse_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/orders/presentation/orders_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
-import '../../core/widgets/coming_soon_screen.dart';
+import '../../features/worker_hiring/domain/booking_engine_action.dart';
+import '../../features/worker_hiring/presentation/screens/advance_checkout_screen.dart';
+import '../../features/worker_hiring/presentation/screens/booking_detail_screen.dart';
+import '../../features/worker_hiring/presentation/screens/booking_review_screen.dart';
+import '../../features/worker_hiring/presentation/screens/find_workers_screen.dart';
+import '../../features/worker_hiring/presentation/screens/hire_worker_screen.dart';
 import '../../features/worker_hiring/presentation/screens/marketplace_home_screen.dart';
+import '../../features/worker_hiring/presentation/screens/my_bookings_screen.dart';
+import '../../features/worker_hiring/presentation/screens/my_work_requests_screen.dart';
+import '../../features/worker_hiring/presentation/screens/worker_availability_screen.dart';
+import '../../features/worker_hiring/presentation/screens/worker_public_profile_screen.dart';
 import '../../features/worker_hiring/presentation/screens/worker_registration_screen.dart';
+import '../../features/worker_hiring/presentation/screens/worker_services_screen.dart';
+import '../../features/worker_hiring/presentation/screens/work_hire_payments_screen.dart';
 import 'app_routes.dart';
 
 /// Listens to Supabase auth state changes so the router re-evaluates redirects.
@@ -82,6 +101,39 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.admin,
         builder: (_, _) => const AdminHomeScreen(),
+        routes: <RouteBase>[
+          GoRoute(
+            path: 'work-hire/bookings',
+            builder: (_, _) => const WorkHireAdminBookingsScreen(),
+          ),
+          GoRoute(
+            path: 'work-hire/bookings/:id',
+            builder: (_, GoRouterState state) =>
+                WorkHireAdminBookingDetailScreen(
+                  bookingId: state.pathParameters['id'] ?? '',
+                ),
+          ),
+          GoRoute(
+            path: 'work-hire/payments',
+            builder: (_, _) => const WorkHireAdminPaymentsScreen(),
+          ),
+          GoRoute(
+            path: 'work-hire/refunds',
+            builder: (_, _) => const WorkHireAdminRefundsScreen(),
+          ),
+          GoRoute(
+            path: 'work-hire/disputes',
+            builder: (_, _) => const WorkHireAdminDisputesScreen(),
+          ),
+          GoRoute(
+            path: 'work-hire/payout-readiness',
+            builder: (_, _) => const WorkHireAdminPayoutReadinessScreen(),
+          ),
+          GoRoute(
+            path: 'work-hire/audit-log',
+            builder: (_, _) => const WorkHireAdminAuditLogScreen(),
+          ),
+        ],
       ),
       GoRoute(path: AppRoutes.cart, builder: (_, _) => const CartScreen()),
       GoRoute(path: AppRoutes.orders, builder: (_, _) => const OrdersScreen()),
@@ -101,31 +153,86 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.workHireFindWorkers,
-        builder: (_, _) => const ComingSoonScreen(
-          title: 'Find Workers',
-          description: 'Worker search and profiles are coming soon.',
-          icon: Icons.search,
+        builder: (_, _) => const FindWorkersScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.workHireHireWorker,
+        builder: (_, GoRouterState state) {
+          final Map<String, String> query = state.uri.queryParameters;
+          return HireWorkerScreen(
+            workerId: state.pathParameters['id'] ?? '',
+            selectedServiceId: query['serviceId'],
+            selectedSlotId: query['slotId'],
+            selectedSlotStartsAt: DateTime.tryParse(
+              query['slotStartsAt'] ?? '',
+            ),
+            selectedSlotEndsAt: DateTime.tryParse(query['slotEndsAt'] ?? ''),
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.workHireBookingReview,
+        builder: (_, GoRouterState state) {
+          final Map<String, String> query = state.uri.queryParameters;
+          return BookingReviewScreen(
+            workerId: state.pathParameters['id'] ?? '',
+            serviceId: query['serviceId'] ?? '',
+            slotId: query['slotId'] ?? '',
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.workHireAdvanceCheckout,
+        builder: (_, GoRouterState state) {
+          final PaymentPurpose purpose =
+              PaymentPurpose.fromWire(
+                state.uri.queryParameters['purpose']?.toUpperCase(),
+              ) ??
+              PaymentPurpose.advance;
+          return AdvanceCheckoutScreen(
+            bookingId: state.pathParameters['id'] ?? '',
+            purpose: purpose,
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.workHireWorkerProfile,
+        builder: (_, GoRouterState state) => WorkerPublicProfileScreen(
+          workerId: state.pathParameters['id'] ?? '',
         ),
+      ),
+      GoRoute(
+        path: AppRoutes.workHireBookingDetail,
+        builder: (_, GoRouterState state) =>
+            BookingDetailScreen(bookingId: state.pathParameters['id'] ?? ''),
       ),
       GoRoute(
         path: AppRoutes.workHireRegister,
         builder: (_, _) => const WorkerRegistrationScreen(),
       ),
       GoRoute(
+        path: AppRoutes.workHireServices,
+        builder: (_, _) => const WorkerServicesScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.workHireAvailability,
+        builder: (_, _) => const WorkerAvailabilityScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.workHireCategories,
+        builder: (_, _) => const WorkHireCategoryManagementScreen(),
+      ),
+      GoRoute(
         path: AppRoutes.workHireMyBookings,
-        builder: (_, _) => const ComingSoonScreen(
-          title: 'My Bookings',
-          description: 'Booking history and status are coming soon.',
-          icon: Icons.event_note_outlined,
-        ),
+        builder: (_, _) => const MyBookingsScreen(),
       ),
       GoRoute(
         path: AppRoutes.workHireMyWorkRequests,
-        builder: (_, _) => const ComingSoonScreen(
-          title: 'My Work Requests',
-          description: 'Incoming work requests are coming soon.',
-          icon: Icons.assignment_ind_outlined,
-        ),
+        builder: (_, _) => const MyWorkRequestsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.workHirePayments,
+        builder: (_, _) => const WorkHirePaymentsScreen(),
       ),
     ],
   );

@@ -47,7 +47,7 @@ class _WorkerRegistrationScreenState
   final TextEditingController _yearsExperience = TextEditingController();
 
   String? _primarySkill;
-  final Set<String> _additionalSkills = <String>{};
+  String? _workingType;
   WorkerProfileModel? _profile;
   String? _existingPhotoPath;
   Uint8List? _pickedBytes;
@@ -86,19 +86,12 @@ class _WorkerRegistrationScreenState
           _profile = profile;
           _fullName.text = profile.fullName;
           _mobile.text = profile.mobileNumber;
-          _primarySkill = kWorkerPrimarySkills.contains(profile.primarySkill)
-              ? profile.primarySkill
-              : null;
-          _additionalSkills
-            ..clear()
-            ..addAll(
-              profile.additionalSkills.where(
-                (String skill) =>
-                    kWorkerPrimarySkills.contains(skill) &&
-                    skill != _primarySkill,
-              ),
-            );
-          _description.text = profile.description;
+          _primarySkill = normalizeWorkerPrimarySkill(profile.primarySkill);
+          _workingType = profile.workingType;
+          _description.text =
+              profile.description == kEmptyWorkerDescriptionPlaceholder
+              ? ''
+              : profile.description;
           _dailySalary.text = _paiseToInput(profile.expectedDailySalaryPaise);
           _workLocation.text = profile.workLocation;
           _yearsExperience.text = profile.yearsExperience?.toString() ?? '';
@@ -160,7 +153,7 @@ class _WorkerRegistrationScreenState
       fullName: _fullName.text.trim(),
       mobileNumber: _normalizeMobile(_mobile.text),
       primarySkill: _primarySkill!,
-      additionalSkills: _additionalSkills.toList()..sort(),
+      workingType: _workingType,
       description: _description.text.trim(),
       expectedDailySalaryPaise: Money.parseRupeesToPaise(_dailySalary.text)!,
       workLocation: _workLocation.text.trim(),
@@ -185,7 +178,9 @@ class _WorkerRegistrationScreenState
   Future<void> _saveProfile() async {
     if (_busy) return;
     setState(() => _localError = null);
-    if (!_formKey.currentState!.validate() || _primarySkill == null) {
+    if (!_formKey.currentState!.validate() ||
+        _primarySkill == null ||
+        _workingType == null) {
       return;
     }
     setState(() => _busyAction = 'save');
@@ -368,214 +363,210 @@ class _WorkerRegistrationScreenState
 
     return Form(
       key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        children: <Widget>[
-          if (profile != null)
-            _ProfileStatusCard(profile: profile)
-          else
-            Text(
-              'Create your worker profile. An administrator reviews every '
-              'profile before it appears in Find Workers.',
-              style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (profile != null)
+              _ProfileStatusCard(profile: profile)
+            else
+              Text(
+                'Create your worker profile. An administrator reviews every '
+                'profile before it appears in Find Workers.',
+                style: text.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            const SizedBox(height: AppSpacing.lg),
+            _AvailabilityTile(
+              isAvailable: _isAvailable,
+              isExisting: profile != null,
+              enabled: !_busy,
+              onChanged: _onAvailabilityChanged,
             ),
-          const SizedBox(height: AppSpacing.lg),
-          _AvailabilityTile(
-            isAvailable: _isAvailable,
-            isExisting: profile != null,
-            enabled: !_busy,
-            onChanged: _onAvailabilityChanged,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          AppTextField(
-            key: const Key('worker_full_name'),
-            controller: _fullName,
-            label: 'Full name',
-            hint: 'Name customers will see',
-            textInputAction: TextInputAction.next,
-            validator: (String? v) {
-              final String value = v?.trim() ?? '';
-              if (value.length < 2) return 'Enter at least 2 characters';
-              if (value.length > 100) return 'Use 100 characters or fewer';
-              return null;
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppTextField(
-            key: const Key('worker_mobile'),
-            controller: _mobile,
-            label: 'Mobile number',
-            hint: '10-digit mobile number',
-            keyboardType: TextInputType.phone,
-            textInputAction: TextInputAction.next,
-            validator: Validators.phone,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          DropdownButtonFormField<String>(
-            key: const Key('worker_primary_skill'),
-            initialValue: _primarySkill,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Primary skill'),
-            items: kWorkerPrimarySkills
-                .map(
-                  (String skill) => DropdownMenuItem<String>(
-                    value: skill,
-                    child: Text(skill),
-                  ),
-                )
-                .toList(growable: false),
-            onChanged: _busy
-                ? null
-                : (String? value) {
-                    setState(() {
-                      _primarySkill = value;
-                      if (value != null) _additionalSkills.remove(value);
-                      _localError = null;
-                    });
-                  },
-            validator: (String? value) => value == null || value.isEmpty
-                ? 'Select your primary skill'
-                : null,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text('Additional skills (optional)', style: text.titleMedium),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            'Choose up to $kMaxAdditionalSkills more skills.',
-            style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: kWorkerPrimarySkills
-                .where((String skill) => skill != _primarySkill)
-                .map((String skill) {
-                  final bool selected = _additionalSkills.contains(skill);
-                  return FilterChip(
-                    key: Key('additional_skill_$skill'),
-                    label: Text(skill),
-                    selected: selected,
-                    onSelected: _busy
-                        ? null
-                        : (bool value) {
-                            setState(() {
-                              if (value) {
-                                if (_additionalSkills.length >=
-                                    kMaxAdditionalSkills) {
-                                  _localError =
-                                      'Select up to $kMaxAdditionalSkills '
-                                      'additional skills.';
-                                  return;
-                                }
-                                _additionalSkills.add(skill);
-                              } else {
-                                _additionalSkills.remove(skill);
-                              }
-                              _localError = null;
-                            });
-                          },
-                  );
-                })
-                .toList(growable: false),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          AppTextField(
-            key: const Key('worker_description'),
-            controller: _description,
-            label: 'Description',
-            hint: 'Describe your work experience and services',
-            maxLines: 3,
-            validator: (String? v) {
-              final String value = v?.trim() ?? '';
-              if (value.length < 5) return 'Enter at least 5 characters';
-              if (value.length > 1000) {
-                return 'Use 1000 characters or fewer';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppTextField(
-            key: const Key('worker_daily_salary'),
-            controller: _dailySalary,
-            label: 'Expected daily salary (₹)',
-            hint: 'e.g. 800',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            textInputAction: TextInputAction.next,
-            validator: (String? v) {
-              final int? paise = Money.parseRupeesToPaise(v ?? '');
-              if (paise == null) return 'Enter a valid daily salary';
-              if (paise <= 0) return 'Enter an amount greater than zero';
-              if (paise > 10000000) {
-                return 'Maximum daily salary is ₹1,00,000';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppTextField(
-            key: const Key('worker_location'),
-            controller: _workLocation,
-            label: 'Work location',
-            hint: 'Town, city or area you serve',
-            textInputAction: TextInputAction.next,
-            validator: (String? v) {
-              final String value = v?.trim() ?? '';
-              if (value.length < 2) return 'Enter your work location';
-              if (value.length > 120) return 'Use 120 characters or fewer';
-              return null;
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppTextField(
-            key: const Key('worker_experience'),
-            controller: _yearsExperience,
-            label: 'Years of experience (optional)',
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.next,
-            validator: (String? v) {
-              final String value = v?.trim() ?? '';
-              if (value.isEmpty) return null;
-              final int? years = int.tryParse(value);
-              if (years == null) return 'Enter whole years (0-60)';
-              if (years < 0 || years > 60) {
-                return 'Enter a number between 0 and 60';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text('Profile photo (optional)', style: text.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
-          _PhotoPicker(
-            preview: previewPhoto,
-            enabled: !_busy,
-            onPick: _pickPhoto,
-            onClear: () => setState(() {
-              _pickedBytes = null;
-              _pickedFileName = null;
-              _existingPhotoPath = null;
-            }),
-          ),
-          if (_localError != null) ...<Widget>[
+            const SizedBox(height: AppSpacing.lg),
+            AppTextField(
+              key: const Key('worker_full_name'),
+              controller: _fullName,
+              label: 'Full name',
+              hint: 'Name customers will see',
+              textInputAction: TextInputAction.next,
+              validator: (String? v) {
+                final String value = v?.trim() ?? '';
+                if (value.length < 2) return 'Enter at least 2 characters';
+                if (value.length > 100) return 'Use 100 characters or fewer';
+                return null;
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              key: const Key('worker_mobile'),
+              controller: _mobile,
+              label: 'Mobile number',
+              hint: '10-digit mobile number',
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
+              validator: Validators.phone,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            DropdownButtonFormField<String>(
+              key: const Key('worker_primary_skill'),
+              initialValue: _primarySkill,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Primary skill'),
+              items: kWorkerPrimarySkills
+                  .map(
+                    (String skill) => DropdownMenuItem<String>(
+                      value: skill,
+                      child: Text(skill),
+                    ),
+                  )
+                  .toList(growable: false),
+              onChanged: _busy
+                  ? null
+                  : (String? value) {
+                      setState(() {
+                        _primarySkill = value;
+                        _localError = null;
+                      });
+                    },
+              validator: (String? value) => value == null || value.isEmpty
+                  ? 'Select your primary skill'
+                  : null,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            DropdownButtonFormField<String>(
+              key: const Key('worker_working_type'),
+              initialValue: _workingType,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Working type'),
+              items: kWorkerWorkingTypes
+                  .map(
+                    (String type) => DropdownMenuItem<String>(
+                      value: type,
+                      child: Text(type),
+                    ),
+                  )
+                  .toList(growable: false),
+              onChanged: _busy
+                  ? null
+                  : (String? value) {
+                      setState(() {
+                        _workingType = value;
+                        _localError = null;
+                      });
+                    },
+              validator: (String? value) => value == null || value.isEmpty
+                  ? 'Select your working type'
+                  : null,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            AppTextField(
+              key: const Key('worker_description'),
+              controller: _description,
+              label: 'Description (optional)',
+              hint: 'Describe your work experience and services',
+              maxLines: 3,
+              validator: (String? v) {
+                final String value = v?.trim() ?? '';
+                if (value.isEmpty) return null;
+                if (value.length < 5) return 'Enter at least 5 characters';
+                if (value.length > 1000) {
+                  return 'Use 1000 characters or fewer';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              key: const Key('worker_daily_salary'),
+              controller: _dailySalary,
+              label: 'Expected daily salary (₹)',
+              hint: 'e.g. 800',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              textInputAction: TextInputAction.next,
+              validator: (String? v) {
+                final int? paise = Money.parseRupeesToPaise(v ?? '');
+                if (paise == null) return 'Enter a valid daily salary';
+                if (paise <= 0) return 'Enter an amount greater than zero';
+                if (paise > 10000000) {
+                  return 'Maximum daily salary is ₹1,00,000';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              key: const Key('worker_location'),
+              controller: _workLocation,
+              label: 'Work location',
+              hint: 'Town, city or area you serve',
+              textInputAction: TextInputAction.next,
+              validator: (String? v) {
+                final String value = v?.trim() ?? '';
+                if (value.length < 2) return 'Enter your work location';
+                if (value.length > 120) return 'Use 120 characters or fewer';
+                return null;
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppTextField(
+              key: const Key('worker_experience'),
+              controller: _yearsExperience,
+              label: 'Years of experience (optional)',
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.next,
+              validator: (String? v) {
+                final String value = v?.trim() ?? '';
+                if (value.isEmpty) return null;
+                final int? years = int.tryParse(value);
+                if (years == null) return 'Enter whole years (0-60)';
+                if (years < 0 || years > 60) {
+                  return 'Enter a number between 0 and 60';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text('Profile photo (optional)', style: text.titleMedium),
             const SizedBox(height: AppSpacing.sm),
-            Text(
-              _localError!,
-              key: const Key('worker_form_error'),
-              style: text.bodyMedium?.copyWith(color: colors.error),
+            _PhotoPicker(
+              preview: previewPhoto,
+              enabled: !_busy,
+              onPick: _pickPhoto,
+              onClear: () => setState(() {
+                _pickedBytes = null;
+                _pickedFileName = null;
+                _existingPhotoPath = null;
+              }),
             ),
+            if (_localError != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                _localError!,
+                key: const Key('worker_form_error'),
+                style: text.bodyMedium?.copyWith(color: colors.error),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.lg),
+            AppButton(
+              key: const Key('worker_save_profile'),
+              label: profile == null ? 'Create worker profile' : 'Save changes',
+              icon: Icons.save_outlined,
+              isLoading: _busyAction == 'save',
+              onPressed: _busy ? null : _saveProfile,
+            ),
+            const SizedBox(height: AppSpacing.xl),
           ],
-          const SizedBox(height: AppSpacing.lg),
-          AppButton(
-            key: const Key('worker_save_profile'),
-            label: profile == null ? 'Create worker profile' : 'Save changes',
-            icon: Icons.save_outlined,
-            isLoading: _busyAction == 'save',
-            onPressed: _busy ? null : _saveProfile,
-          ),
-          const SizedBox(height: AppSpacing.xl),
-        ],
+        ),
       ),
     );
   }
@@ -717,7 +708,7 @@ class _PhotoPicker extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Icon(Icons.add_a_photo_outlined, size: 28),
-                      SizedBox(height: 6),
+                      SizedBox(height: AppSpacing.xs),
                       Text('Tap to choose a profile photo'),
                     ],
                   ),
@@ -754,7 +745,12 @@ class _LockedProfile extends StatelessWidget {
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.xl,
+      ),
       children: <Widget>[
         _ProfileStatusCard(profile: profile),
         const SizedBox(height: AppSpacing.md),
@@ -771,6 +767,11 @@ class _LockedProfile extends StatelessWidget {
                 const SizedBox(height: AppSpacing.sm),
                 _DetailRow(label: 'Name', value: profile.fullName),
                 _DetailRow(label: 'Primary skill', value: profile.primarySkill),
+                if (profile.workingType != null)
+                  _DetailRow(
+                    label: 'Working type',
+                    value: profile.workingType!,
+                  ),
                 _DetailRow(
                   label: 'Daily salary',
                   value: Money.formatPaise(profile.expectedDailySalaryPaise),
@@ -800,7 +801,7 @@ class _DetailRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           SizedBox(
-            width: 104,
+            width: 116,
             child: Text(
               label,
               style: text.bodySmall?.copyWith(
@@ -808,6 +809,7 @@ class _DetailRow extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(child: Text(value, style: text.bodyMedium)),
         ],
       ),

@@ -70,6 +70,23 @@ void main() {
       expect(profile.reviewedAt, isNull);
     });
 
+    test('parses working type marker and strips it from additional skills', () {
+      final WorkerProfileModel profile = WorkerProfileModel.fromJson(
+        <String, dynamic>{
+          'id': 'w1',
+          'user_id': 'u1',
+          'primary_skill': 'Electrician',
+          'additional_skills': <String>['working_type:Full Time'],
+        },
+      );
+
+      expect(profile.workingType, 'Full Time');
+      expect(profile.additionalSkills, isEmpty);
+      expect(profile.toJson()['additional_skills'], <String>[
+        'working_type:Full Time',
+      ]);
+    });
+
     test('round-trips through toJson and copyWith clears nullable fields', () {
       final DateTime now = DateTime.utc(2026, 1, 1);
       final WorkerProfileModel profile = WorkerProfileModel(
@@ -148,6 +165,22 @@ void main() {
       expect(row.containsKey('user_id'), isFalse);
       expect(row.containsKey('reviewed_at'), isFalse);
       expect(row.containsKey('reviewed_by'), isFalse);
+    });
+
+    test('stores empty description placeholder and working type marker', () {
+      const WorkerProfileInput input = WorkerProfileInput(
+        fullName: 'Ravi Kumar',
+        mobileNumber: '9876543210',
+        primarySkill: 'Construction Worker',
+        description: '   ',
+        workingType: 'Part Time',
+        expectedDailySalaryPaise: 80000,
+        workLocation: 'Chennai',
+      );
+
+      final Map<String, dynamic> row = input.toRow();
+      expect(row['description'], kEmptyWorkerDescriptionPlaceholder);
+      expect(row['additional_skills'], <String>['working_type:Part Time']);
     });
   });
 

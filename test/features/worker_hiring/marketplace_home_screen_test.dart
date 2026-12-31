@@ -6,7 +6,10 @@ import 'package:lee_shop/app/router/app_routes.dart';
 import 'package:lee_shop/app/theme/app_theme.dart';
 import 'package:lee_shop/core/widgets/coming_soon_screen.dart';
 import 'package:lee_shop/features/worker_hiring/presentation/providers/worker_hiring_providers.dart';
+import 'package:lee_shop/features/worker_hiring/presentation/screens/find_workers_screen.dart';
 import 'package:lee_shop/features/worker_hiring/presentation/screens/marketplace_home_screen.dart';
+import 'package:lee_shop/features/worker_hiring/presentation/screens/my_bookings_screen.dart';
+import 'package:lee_shop/features/worker_hiring/presentation/screens/my_work_requests_screen.dart';
 import 'package:lee_shop/features/worker_hiring/presentation/screens/worker_registration_screen.dart';
 
 import 'fake_worker_hiring_repository.dart';
@@ -37,11 +40,7 @@ Future<GoRouter> _pumpWorkHireRouter(WidgetTester tester) async {
       ),
       GoRoute(
         path: AppRoutes.workHireFindWorkers,
-        builder: (_, _) => const ComingSoonScreen(
-          title: 'Find Workers',
-          description: 'Worker search and profiles are coming soon.',
-          icon: Icons.search,
-        ),
+        builder: (_, _) => const FindWorkersScreen(),
       ),
       GoRoute(
         path: AppRoutes.workHireRegister,
@@ -49,19 +48,11 @@ Future<GoRouter> _pumpWorkHireRouter(WidgetTester tester) async {
       ),
       GoRoute(
         path: AppRoutes.workHireMyBookings,
-        builder: (_, _) => const ComingSoonScreen(
-          title: 'My Bookings',
-          description: 'Booking history and status are coming soon.',
-          icon: Icons.event_note_outlined,
-        ),
+        builder: (_, _) => const MyBookingsScreen(),
       ),
       GoRoute(
         path: AppRoutes.workHireMyWorkRequests,
-        builder: (_, _) => const ComingSoonScreen(
-          title: 'My Work Requests',
-          description: 'Incoming work requests are coming soon.',
-          icon: Icons.assignment_ind_outlined,
-        ),
+        builder: (_, _) => const MyWorkRequestsScreen(),
       ),
     ],
   );
@@ -93,23 +84,39 @@ void main() {
     expect(find.text('My Work Requests'), findsOneWidget);
   });
 
-  testWidgets('landing entries open their routes', (WidgetTester tester) async {
+  testWidgets('Find Workers entry opens the search screen', (
+    WidgetTester tester,
+  ) async {
+    await _pumpWorkHireRouter(tester);
+
+    await tester.tap(find.byKey(const Key('work_hire_find_workers_card')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FindWorkersScreen), findsOneWidget);
+    expect(find.text('Find Workers'), findsWidgets);
+    expect(find.byType(ComingSoonScreen), findsNothing);
+  });
+
+  testWidgets('entry cards open real Work Hire screens', (
+    WidgetTester tester,
+  ) async {
     final GoRouter router = await _pumpWorkHireRouter(tester);
 
-    Future<void> expectPlaceholder(String cardKey, String title) async {
-      router.go(AppRoutes.workHire);
-      await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('work_hire_my_bookings_card')));
+    await tester.pumpAndSettle();
+    expect(find.byType(MyBookingsScreen), findsOneWidget);
+    expect(find.byType(ComingSoonScreen), findsNothing);
+    expect(find.text('My Bookings'), findsWidgets);
+    expect(find.text('No bookings yet'), findsOneWidget);
 
-      await tester.tap(find.byKey(Key(cardKey)));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ComingSoonScreen), findsOneWidget);
-      expect(find.text(title), findsWidgets);
-    }
-
-    await expectPlaceholder('work_hire_find_workers_card', 'Find Workers');
-    await expectPlaceholder('work_hire_my_bookings_card', 'My Bookings');
-    await expectPlaceholder('work_hire_my_requests_card', 'My Work Requests');
+    router.go(AppRoutes.workHire);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('work_hire_my_requests_card')));
+    await tester.pumpAndSettle();
+    expect(find.byType(MyWorkRequestsScreen), findsOneWidget);
+    expect(find.byType(ComingSoonScreen), findsNothing);
+    expect(find.text('My Work Requests'), findsWidgets);
+    expect(find.text('No work requests yet'), findsOneWidget);
 
     router.go(AppRoutes.workHire);
     await tester.pumpAndSettle();
