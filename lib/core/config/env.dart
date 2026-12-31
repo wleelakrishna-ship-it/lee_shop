@@ -9,6 +9,15 @@ abstract final class Env {
     'SUPABASE_ANON_KEY',
   );
 
+  /// Rollout flag for the Work Hire marketplace module.
+  ///
+  /// Off unless the build passes `--dart-define=WORKER_HIRING_ENABLED=true`
+  /// (or the same key in `env/dev.json`). The flag only hides navigation; all
+  /// authorization stays server-side.
+  static const bool workerHiringEnabled = bool.fromEnvironment(
+    'WORKER_HIRING_ENABLED',
+  );
+
   static bool get hasSupabaseConfig =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 }

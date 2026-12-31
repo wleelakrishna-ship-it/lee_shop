@@ -10,4 +10,11 @@ abstract final class AppRoutes {
   static const String cart = '/cart';
   static const String orders = '/orders';
   static const String categories = '/categories';
+
+  // Work Hire marketplace: landing and feature sections.
+  static const String workHire = '/work-hire';
+  static const String workHireFindWorkers = '/work-hire/find-workers';
+  static const String workHireRegister = '/work-hire/register';
+  static const String workHireMyBookings = '/work-hire/my-bookings';
+  static const String workHireMyWorkRequests = '/work-hire/my-work-requests';
 }

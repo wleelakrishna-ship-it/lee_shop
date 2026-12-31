@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../core/config/env.dart';
 
 import '../../catalog/data/models/category_model.dart';
 import '../../catalog/presentation/providers/catalog_providers.dart';
@@ -102,37 +103,64 @@ class _CategoryBrowseScreenState extends ConsumerState<CategoryBrowseScreen> {
               title: 'No categories',
               message: 'Check back soon.',
             )
-          : GridView.builder(
-              padding: const EdgeInsets.all(16),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                childAspectRatio: 1.2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-              ),
-              itemCount: _categories.length,
-              itemBuilder: (ctx, i) {
-                final c = _categories[i];
-                return Card(
-                  child: InkWell(
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => ProductListScreen(
-                          categoryId: c.id,
-                          categoryName: c.name,
+          : Column(
+              children: [
+                if (Env.workerHiringEnabled)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: Card(
+                      child: ListTile(
+                        key: const Key('home_work_hire_card'),
+                        contentPadding: const EdgeInsets.all(16),
+                        leading: const Icon(Icons.work_outline, size: 32),
+                        title: Text(
+                          'Work Hire',
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
-                      ),
-                    ),
-                    child: Center(
-                      child: Text(
-                        c.name,
-                        style: Theme.of(context).textTheme.titleMedium,
-                        textAlign: TextAlign.center,
+                        subtitle: const Text(
+                          'Find local workers or offer your skills',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push(AppRoutes.workHire),
                       ),
                     ),
                   ),
-                );
-              },
+                Expanded(
+                  child: GridView.builder(
+                    padding: const EdgeInsets.all(16),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          childAspectRatio: 1.2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                        ),
+                    itemCount: _categories.length,
+                    itemBuilder: (ctx, i) {
+                      final c = _categories[i];
+                      return Card(
+                        child: InkWell(
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ProductListScreen(
+                                categoryId: c.id,
+                                categoryName: c.name,
+                              ),
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              c.name,
+                              style: Theme.of(context).textTheme.titleMedium,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
     );
   }
