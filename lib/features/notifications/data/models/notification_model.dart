@@ -36,6 +36,34 @@ class NotificationModel {
     );
   }
 
+  /// Serverside Work Hire notification types (Phase 5).
+  static const Set<String> workHireTypes = <String>{
+    'work_hire_booking',
+    'work_hire_payment',
+    'work_hire_dispute',
+    'work_hire_support',
+  };
+
+  bool get isWorkHire => workHireTypes.contains(type);
+
+  bool get isWorkHireSupport => type == 'work_hire_support';
+
+  /// Whitelisted, safe Work Hire payload references. Never private details.
+  String get workHireBookingId => _payloadString('work_hire_booking_id');
+  String get bookingReference => _payloadString('booking_reference');
+  String get templateKey => _payloadString('template_key');
+  String get workHireDedupKey => _payloadString('work_hire_dedup_key');
+  String get workHireStatus => _payloadString('status');
+  String get reasonCode => _payloadString('reason_code');
+  String get outcome => _payloadString('outcome');
+  String get disputeId => _payloadString('dispute_id');
+  String get refundStatus => _payloadString('refund_status');
+
+  String _payloadString(String key) {
+    final Object? value = payload[key];
+    return value is String ? value : '';
+  }
+
   String get orderId => payload['order_id'] as String? ?? '';
   String get orderNumber => payload['order_number'] as String? ?? '';
   String get customerName => payload['customer_name'] as String? ?? '';

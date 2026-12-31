@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
-import '../../../core/config/env.dart';
-
 import '../../catalog/data/models/category_model.dart';
 import '../../catalog/presentation/providers/catalog_providers.dart';
 import '../../auth/presentation/providers/auth_providers.dart';
@@ -16,7 +14,11 @@ import '../../../core/widgets/loading_view.dart';
 import 'product_list_screen.dart';
 
 class CategoryBrowseScreen extends ConsumerStatefulWidget {
-  const CategoryBrowseScreen({super.key});
+  const CategoryBrowseScreen({super.key, this.embedded = false});
+
+  /// When true, renders only the category content for embedding inside
+  /// another screen (no Scaffold, AppBar, or top-level actions).
+  final bool embedded;
 
   @override
   ConsumerState<CategoryBrowseScreen> createState() =>
@@ -42,15 +44,15 @@ class _CategoryBrowseScreenState extends ConsumerState<CategoryBrowseScreen> {
     try {
       final repo = ref.read(categoryRepositoryProvider);
       if (repo == null) {
-        setState(() => _error = 'Supabase not configured');
+        if (mounted) setState(() => _error = 'Supabase not configured');
         return;
       }
       final cats = await repo.getCategories(activeOnly: true);
-      setState(() => _categories = cats);
+      if (mounted) setState(() => _categories = cats);
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = e.toString());
     } finally {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -60,6 +62,9 @@ class _CategoryBrowseScreenState extends ConsumerState<CategoryBrowseScreen> {
     final bool isLoggedIn = authState.value != null;
     // Simple cart count - check cart notifier
     final cartItemCount = ref.watch(cartNotifierProvider).value?.itemCount ?? 0;
+    final Widget content = _buildContent(context);
+
+    if (widget.embedded) return content;
 
     return Scaffold(
       appBar: AppBar(
@@ -93,75 +98,67 @@ class _CategoryBrowseScreenState extends ConsumerState<CategoryBrowseScreen> {
           ],
         ],
       ),
-      body: _loading
-          ? const LoadingView()
-          : _error != null
-          ? Center(child: Text(_error!))
-          : _categories.isEmpty
-          ? const EmptyState(
-              icon: Icons.category_outlined,
-              title: 'No categories',
-              message: 'Check back soon.',
-            )
-          : Column(
-              children: [
-                if (Env.workerHiringEnabled)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: Card(
-                      child: ListTile(
-                        key: const Key('home_work_hire_card'),
-                        contentPadding: const EdgeInsets.all(16),
-                        leading: const Icon(Icons.work_outline, size: 32),
-                        title: Text(
-                          'Work Hire',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        subtitle: const Text(
-                          'Find local workers or offer your skills',
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => context.push(AppRoutes.workHire),
-                      ),
-                    ),
-                  ),
-                Expanded(
-                  child: GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          childAspectRatio: 1.2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                        ),
-                    itemCount: _categories.length,
-                    itemBuilder: (ctx, i) {
-                      final c = _categories[i];
-                      return Card(
-                        child: InkWell(
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ProductListScreen(
-                                categoryId: c.id,
-                                categoryName: c.name,
-                              ),
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              c.name,
-                              style: Theme.of(context).textTheme.titleMedium,
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
+      body: content,
     );
+  }
+
+  Widget _buildContent(BuildContext context) {
+    if (_loading) return const LoadingView();
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(_error!, textAlign: TextAlign.center),
+        ),
+      );
+    }
+    if (_categories.isEmpty) {
+      return const EmptyState(
+        icon: Icons.category_outlined,
+        title: 'No categories',
+        message: 'Check back soon.',
+      );
+    }
+
+    final Widget grid = GridView.builder(
+      padding: widget.embedded ? EdgeInsets.zero : const EdgeInsets.all(16),
+      shrinkWrap: widget.embedded,
+      primary: widget.embedded ? false : null,
+      physics: widget.embedded
+          ? const NeverScrollableScrollPhysics()
+          : const AlwaysScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        childAspectRatio: 1.2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+      itemCount: _categories.length,
+      itemBuilder: (ctx, i) {
+        final c = _categories[i];
+        return Card(
+          child: InkWell(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    ProductListScreen(categoryId: c.id, categoryName: c.name),
+              ),
+            ),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  c.name,
+                  style: Theme.of(context).textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    return grid;
   }
 }

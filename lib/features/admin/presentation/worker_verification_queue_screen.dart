@@ -340,6 +340,8 @@ class _ModerationDialogState extends State<_ModerationDialog> {
               const SizedBox(height: AppSpacing.md),
               _Line(label: 'Mobile', value: worker.mobileNumber),
               _Line(label: 'Primary skill', value: worker.primarySkill),
+              if (worker.workingType != null)
+                _Line(label: 'Working type', value: worker.workingType!),
               if (worker.additionalSkills.isNotEmpty)
                 _Line(
                   label: 'Other skills',

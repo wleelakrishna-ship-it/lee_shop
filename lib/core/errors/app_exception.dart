@@ -30,8 +30,8 @@ final class AuthFailureException extends AppException {
 }
 
 final class PermissionDeniedException extends AppException {
-  const PermissionDeniedException({super.cause})
-    : super('You do not have permission to do that.');
+  const PermissionDeniedException({String? message, super.cause})
+    : super(message ?? 'You do not have permission to do that.');
 }
 
 final class NotFoundException extends AppException {
@@ -40,6 +40,27 @@ final class NotFoundException extends AppException {
 
 final class ValidationFailureException extends AppException {
   const ValidationFailureException(super.userMessage, {super.cause});
+}
+
+/// The request conflicts with the server's current state (stale quote,
+/// already-reserved slot, changed booking version, duplicate idempotency key
+/// with a different payload, etc.). Refresh and re-read before retrying.
+final class ConflictException extends AppException {
+  const ConflictException(super.userMessage, {super.cause});
+}
+
+/// The caller exceeded a server-side rate limit. Wait briefly before retrying.
+final class RateLimitedException extends AppException {
+  const RateLimitedException({String? message, super.cause})
+    : super(
+        message ?? 'Too many requests. Please wait a moment and try again.',
+      );
+}
+
+/// The payment backend/provider is unavailable or temporarily refuses to
+/// proceed. Check status before retrying; never assume failure or capture.
+final class PaymentUnavailableException extends AppException {
+  const PaymentUnavailableException(super.userMessage, {super.cause});
 }
 
 final class UnexpectedException extends AppException {

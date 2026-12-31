@@ -1,3 +1,4 @@
+import '../../domain/worker_skills.dart';
 import '../../domain/worker_verification_status.dart';
 
 /// A safe public worker profile from `public.worker_public_profiles`.
@@ -12,6 +13,7 @@ class PublicWorkerProfileModel {
     required this.fullName,
     required this.primarySkill,
     this.additionalSkills = const <String>[],
+    this.workingType,
     required this.description,
     required this.expectedDailySalaryPaise,
     required this.workLocation,
@@ -27,6 +29,7 @@ class PublicWorkerProfileModel {
   final String fullName;
   final String primarySkill;
   final List<String> additionalSkills;
+  final String? workingType;
   final String description;
 
   /// Integer paise.
@@ -48,11 +51,18 @@ class PublicWorkerProfileModel {
   bool get isPubliclyAvailable => status.isPublic && isAvailable;
 
   factory PublicWorkerProfileModel.fromJson(Map<String, dynamic> json) {
+    final List<String> rawAdditionalSkills = _stringList(
+      json['additional_skills'],
+    );
+    final String? storedWorkingType = (json['working_type'] as String?)?.trim();
     return PublicWorkerProfileModel(
       id: json['id'] as String? ?? '',
       fullName: json['full_name'] as String? ?? '',
       primarySkill: json['primary_skill'] as String? ?? '',
-      additionalSkills: _stringList(json['additional_skills']),
+      additionalSkills: withoutWorkingTypeMarkers(rawAdditionalSkills),
+      workingType: storedWorkingType != null && storedWorkingType.isNotEmpty
+          ? storedWorkingType
+          : decodeWorkerWorkingType(rawAdditionalSkills),
       description: json['description'] as String? ?? '',
       expectedDailySalaryPaise:
           (json['expected_daily_salary_paise'] as num?)?.toInt() ?? 0,

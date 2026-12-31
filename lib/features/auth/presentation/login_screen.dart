@@ -69,8 +69,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             if (profile.role == UserRole.admin) {
               context.go(AppRoutes.admin);
             } else {
-              // Non-admin → show categories screen as home screen
-              context.go(AppRoutes.categories);
+              // Non-admin → storefront home with bottom navigation.
+              context.go(AppRoutes.home);
             }
           }
         },

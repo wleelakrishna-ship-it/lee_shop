@@ -1,9 +1,10 @@
 /// Booking lifecycle for `public.work_bookings`.
 ///
-/// Mirrors the `status` CHECK constraint and the transition guard trigger in
-/// `supabase/manual/work_hire_setup.sql`. [unknown] is the safe fallback for
-/// any value this build does not recognise, so a newer server value can never
-/// be mistaken for an actionable booking.
+/// Mirrors the `status` CHECK constraint and the transition guard triggers in
+/// `supabase/manual/work_hire_setup.sql` (legacy date/days flow) and
+/// `supabase/manual/work_hire_phase3_setup.sql` (Phase 3 booking engine).
+/// [unknown] is the safe fallback for any value this build does not recognise,
+/// so a newer server value can never be mistaken for an actionable booking.
 enum WorkerBookingStatus {
   pending('PENDING', 'Pending'),
   accepted('ACCEPTED', 'Accepted'),
@@ -11,6 +12,16 @@ enum WorkerBookingStatus {
   inProgress('IN_PROGRESS', 'In progress'),
   completed('COMPLETED', 'Completed'),
   cancelled('CANCELLED', 'Cancelled'),
+
+  // Phase 3 booking engine states (engine_version = 'phase3').
+  pendingAdvance('PENDING_ADVANCE', 'Advance due'),
+  awaitingWorker('AWAITING_WORKER', 'Awaiting worker'),
+  confirmed('CONFIRMED', 'Confirmed'),
+  workDone('WORK_DONE', 'Work done'),
+  balanceDue('BALANCE_DUE', 'Balance due'),
+  expired('EXPIRED', 'Expired'),
+  disputed('DISPUTED', 'Disputed'),
+
   unknown('UNKNOWN', 'Unknown');
 
   const WorkerBookingStatus(this.dbValue, this.label);
@@ -30,12 +41,25 @@ enum WorkerBookingStatus {
     return WorkerBookingStatus.unknown;
   }
 
-  /// Whether no further user lifecycle action is expected.
+  /// Whether no further normal user lifecycle action is expected.
   bool get isTerminal =>
       this == WorkerBookingStatus.rejected ||
       this == WorkerBookingStatus.completed ||
       this == WorkerBookingStatus.cancelled ||
+      this == WorkerBookingStatus.expired ||
       this == WorkerBookingStatus.unknown;
+
+  /// Whether this status only exists in the Phase 3 booking engine.
+  bool get isPhase3Only => switch (this) {
+    WorkerBookingStatus.pendingAdvance ||
+    WorkerBookingStatus.awaitingWorker ||
+    WorkerBookingStatus.confirmed ||
+    WorkerBookingStatus.workDone ||
+    WorkerBookingStatus.balanceDue ||
+    WorkerBookingStatus.expired ||
+    WorkerBookingStatus.disputed => true,
+    _ => false,
+  };
 
   /// Plain-language explanation shown on the booking detail screen.
   String get description => switch (this) {
@@ -47,6 +71,16 @@ enum WorkerBookingStatus {
     WorkerBookingStatus.inProgress => 'Work is currently in progress.',
     WorkerBookingStatus.completed => 'Work has been completed.',
     WorkerBookingStatus.cancelled => 'This booking was cancelled.',
+    WorkerBookingStatus.pendingAdvance =>
+      'Pay the booking advance to send your request.',
+    WorkerBookingStatus.awaitingWorker =>
+      'Advance received. Waiting for the worker to accept.',
+    WorkerBookingStatus.confirmed => 'Booking confirmed.',
+    WorkerBookingStatus.workDone => 'Has the work been completed?',
+    WorkerBookingStatus.balanceDue => 'Pay the remaining balance.',
+    WorkerBookingStatus.expired =>
+      'The booking hold expired before payment was confirmed.',
+    WorkerBookingStatus.disputed => 'Support is reviewing your booking.',
     WorkerBookingStatus.unknown =>
       'We could not read this booking status. Refresh to try again.',
   };

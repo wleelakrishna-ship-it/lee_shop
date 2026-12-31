@@ -581,6 +581,13 @@ class _WorkerCard extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                    if (worker.workingType != null) ...<Widget>[
+                      const SizedBox(height: AppSpacing.xs),
+                      _InfoLine(
+                        icon: Icons.schedule_outlined,
+                        text: worker.workingType!,
+                      ),
+                    ],
                     if (worker.additionalSkills.isNotEmpty) ...<Widget>[
                       const SizedBox(height: AppSpacing.xs),
                       Text(

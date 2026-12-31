@@ -17,6 +17,7 @@ import '../../../../core/widgets/price_text.dart';
 import '../../data/models/public_worker_profile_model.dart';
 import '../../data/models/work_booking_model.dart';
 import '../../data/models/worker_profile_model.dart';
+import '../../data/models/worker_service_model.dart';
 import '../../data/repositories/worker_hiring_repository.dart';
 import '../../domain/work_booking_input.dart';
 import '../../domain/worker_payment_method.dart';
@@ -30,9 +31,24 @@ import '../widgets/worker_verified_badge.dart';
 /// daily salary, estimated total and initial `PENDING` status are assigned by
 /// the `work_hire_bookings_*` database triggers.
 class HireWorkerScreen extends ConsumerStatefulWidget {
-  const HireWorkerScreen({super.key, required this.workerId});
+  const HireWorkerScreen({
+    super.key,
+    required this.workerId,
+    this.selectedServiceId,
+    this.selectedSlotId,
+    this.selectedSlotStartsAt,
+    this.selectedSlotEndsAt,
+  });
 
   final String workerId;
+
+  /// Optional preference ids from the public profile. The date/days booking
+  /// form remains authoritative until the booking-review phase links these
+  /// server-side.
+  final String? selectedServiceId;
+  final String? selectedSlotId;
+  final DateTime? selectedSlotStartsAt;
+  final DateTime? selectedSlotEndsAt;
 
   @override
   ConsumerState<HireWorkerScreen> createState() => _HireWorkerScreenState();
@@ -51,6 +67,22 @@ class _HireWorkerScreenState extends ConsumerState<HireWorkerScreen> {
   String? _dateError;
   String? _submitError;
   bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final DateTime? slotStart = widget.selectedSlotStartsAt?.toLocal();
+    if (slotStart != null) {
+      final DateTime date = DateTime(
+        slotStart.year,
+        slotStart.month,
+        slotStart.day,
+      );
+      if (!date.isBefore(_today())) {
+        _workDate = date;
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -290,6 +322,29 @@ class _HireWorkerScreenState extends ConsumerState<HireWorkerScreen> {
     final String dailyRate = Money.formatPaise(worker.expectedDailySalaryPaise);
     final bool isCash = _paymentMethod == WorkerPaymentMethod.cash;
 
+    String? selectedServiceTitle;
+    if (widget.selectedServiceId != null) {
+      final List<WorkerServiceModel> services =
+          ref.watch(publicWorkerServicesProvider(widget.workerId)).value ??
+          const <WorkerServiceModel>[];
+      for (final WorkerServiceModel service in services) {
+        if (service.id == widget.selectedServiceId) {
+          selectedServiceTitle = service.title;
+          break;
+        }
+      }
+    }
+    String? selectedSlotLabel;
+    if (widget.selectedSlotStartsAt != null) {
+      final DateTime start = widget.selectedSlotStartsAt!.toLocal();
+      final String date = DateFormat('EEE, d MMM yyyy').format(start);
+      final String startTime = DateFormat('h:mm a').format(start);
+      final String endTime = widget.selectedSlotEndsAt == null
+          ? ''
+          : ' – ${DateFormat('h:mm a').format(widget.selectedSlotEndsAt!.toLocal())}';
+      selectedSlotLabel = '$date • $startTime$endTime';
+    }
+
     return Form(
       key: _formKey,
       child: SingleChildScrollView(
@@ -303,6 +358,43 @@ class _HireWorkerScreenState extends ConsumerState<HireWorkerScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            if (selectedServiceTitle != null ||
+                selectedSlotLabel != null) ...<Widget>[
+              Card(
+                key: const Key('hire_worker_preferred_selection'),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text('Your selection', style: text.titleSmall),
+                      if (selectedServiceTitle != null) ...<Widget>[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Preferred service: $selectedServiceTitle',
+                          style: text.bodyMedium,
+                        ),
+                      ],
+                      if (selectedSlotLabel != null) ...<Widget>[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Preferred slot: $selectedSlotLabel',
+                          style: text.bodyMedium,
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        'You can still adjust the work date below.',
+                        style: text.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),

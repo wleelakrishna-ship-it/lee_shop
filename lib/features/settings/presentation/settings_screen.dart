@@ -19,17 +19,41 @@ class SettingsScreen extends ConsumerWidget {
     final authState = ref.watch(authNotifierProvider);
     final isLoading = authState.isLoading;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: isLoading
-          ? const LoadingView()
-          : authState.value == null
-          ? const EmptyState(
-              icon: Icons.logout,
-              title: 'Not signed in',
-              message: 'Please sign in to access settings.',
-            )
-          : _buildSettingsList(context, ref, authState.value!),
+    // Settings can be pushed from Home (normal flow) or opened directly via
+    // its route (for example a deep link). In both cases Back must work and
+    // return the customer to the storefront Home screen.
+    return PopScope<Object?>(
+      canPop: context.canPop(),
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop) {
+          context.go(AppRoutes.home);
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Back',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go(AppRoutes.home);
+              }
+            },
+          ),
+          title: const Text('Settings'),
+        ),
+        body: isLoading
+            ? const LoadingView()
+            : authState.value == null
+            ? const EmptyState(
+                icon: Icons.logout,
+                title: 'Not signed in',
+                message: 'Please sign in to access settings.',
+              )
+            : _buildSettingsList(context, ref, authState.value!),
+      ),
     );
   }
 

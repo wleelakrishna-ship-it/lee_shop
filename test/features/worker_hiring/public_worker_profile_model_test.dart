@@ -61,6 +61,19 @@ void main() {
       expect(profile.isPubliclyAvailable, isFalse);
     });
 
+    test('parses working type marker from additional_skills', () {
+      final PublicWorkerProfileModel profile =
+          PublicWorkerProfileModel.fromJson(<String, dynamic>{
+            'id': 'w1',
+            'primary_skill': 'Electrician',
+            'additional_skills': <String>['working_type:Part Time'],
+            'verification_status': 'APPROVED',
+          });
+
+      expect(profile.workingType, 'Part Time');
+      expect(profile.additionalSkills, isEmpty);
+    });
+
     test('approved but unavailable profile is not publicly available', () {
       final PublicWorkerProfileModel profile =
           PublicWorkerProfileModel.fromJson(<String, dynamic>{

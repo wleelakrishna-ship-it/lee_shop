@@ -1,0 +1,14 @@
+{
+  "lock": false,
+  "compilerOptions": {
+    "strict": true,
+    "lib": ["deno.window", "dom", "dom.iterable", "es2022"]
+  },
+  "fmt": {
+    "lineWidth": 90,
+    "singleQuote": true
+  },
+  "test": {
+    "include": ["tests/**/*_test.ts"]
+  }
+}

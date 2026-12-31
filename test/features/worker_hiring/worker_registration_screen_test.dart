@@ -36,22 +36,33 @@ Future<void> _selectPrimarySkill(WidgetTester tester, String skill) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _fillForm(WidgetTester tester) async {
+Future<void> _selectWorkingType(WidgetTester tester, String type) async {
+  await tester.tap(find.byKey(const Key('worker_working_type')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(type).last);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _fillForm(
+  WidgetTester tester, {
+  bool includeDescription = true,
+}) async {
   await tester.enterText(
     find.byKey(const Key('worker_full_name')),
     'Ravi Kumar',
   );
   await tester.enterText(find.byKey(const Key('worker_mobile')), '9876543210');
   await _selectPrimarySkill(tester, 'Electrician');
-  await tester.enterText(
-    find.byKey(const Key('worker_description')),
-    'Wiring and electrical repairs.',
-  );
+  await _selectWorkingType(tester, 'Full Time');
+  if (includeDescription) {
+    await tester.enterText(
+      find.byKey(const Key('worker_description')),
+      'Wiring and electrical repairs.',
+    );
+  }
   await tester.enterText(find.byKey(const Key('worker_daily_salary')), '800');
   await tester.enterText(find.byKey(const Key('worker_location')), 'Chennai');
   await tester.enterText(find.byKey(const Key('worker_experience')), '5');
-  await tester.tap(find.byKey(const Key('additional_skill_Plumber')));
-  await tester.pump();
 }
 
 void main() {
@@ -67,7 +78,8 @@ void main() {
     expect(find.text('Enter at least 2 characters'), findsOneWidget);
     expect(find.text('Enter your phone number'), findsOneWidget);
     expect(find.text('Select your primary skill'), findsOneWidget);
-    expect(find.text('Enter at least 5 characters'), findsOneWidget);
+    expect(find.text('Select your working type'), findsOneWidget);
+    expect(find.text('Enter at least 5 characters'), findsNothing);
     expect(find.text('Enter a valid daily salary'), findsOneWidget);
     expect(find.text('Enter your work location'), findsOneWidget);
     expect(repo.saveCalls, 0);
@@ -89,7 +101,8 @@ void main() {
     expect(input!.fullName, 'Ravi Kumar');
     expect(input.mobileNumber, '9876543210');
     expect(input.primarySkill, 'Electrician');
-    expect(input.additionalSkills, <String>['Plumber']);
+    expect(input.workingType, 'Full Time');
+    expect(input.additionalSkills, isEmpty);
     expect(input.description, 'Wiring and electrical repairs.');
     expect(input.expectedDailySalaryPaise, 80000);
     expect(input.workLocation, 'Chennai');
@@ -106,19 +119,18 @@ void main() {
     WidgetTester tester,
   ) async {
     final FakeWorkerHiringRepository repo = FakeWorkerHiringRepository(
-      profile: fakeWorker(status: WorkerVerificationStatus.approved),
+      profile: fakeWorker(
+        status: WorkerVerificationStatus.approved,
+        workingType: 'Full Time',
+      ),
     );
     await _pumpRegistration(tester, repo);
 
     expect(find.text('Approved'), findsOneWidget);
     expect(find.text('Ravi Kumar'), findsOneWidget);
     expect(find.text('800'), findsOneWidget);
-    expect(
-      tester
-          .widget<FilterChip>(find.byKey(const Key('additional_skill_Plumber')))
-          .selected,
-      isTrue,
-    );
+    expect(find.text('Full Time'), findsOneWidget);
+    expect(find.byKey(const Key('additional_skill_Plumber')), findsNothing);
 
     await tester.enterText(
       find.byKey(const Key('worker_location')),
@@ -267,39 +279,67 @@ void main() {
     expect(find.byKey(const Key('worker_save_profile')), findsNothing);
   });
 
-  testWidgets('additional skills are capped at ten', (
+  testWidgets('description is optional and working type choices are shown', (
     WidgetTester tester,
   ) async {
     final FakeWorkerHiringRepository repo = FakeWorkerHiringRepository();
     await _pumpRegistration(tester, repo);
 
-    // There are 11 other skills after choosing Electrician; only 10 allowed.
-    await _selectPrimarySkill(tester, 'Electrician');
-    const List<String> others = <String>[
-      'Plumber',
-      'Carpenter',
-      'Painter',
-      'Mason',
-      'Construction Worker',
-      'Cleaning',
-      'Gardening',
-      'Agricultural Worker',
-      'Driver',
-      'Housekeeping',
-    ];
-    for (final String skill in others) {
-      await tester.tap(find.byKey(Key('additional_skill_$skill')));
-      await tester.pump();
-    }
-    await tester.tap(find.byKey(const Key('additional_skill_Other')));
-    await tester.pump();
-
-    expect(find.text('Select up to 10 additional skills.'), findsOneWidget);
+    expect(find.text('Description (optional)'), findsOneWidget);
+    expect(find.text('Additional skills (optional)'), findsNothing);
+    expect(find.byType(FilterChip), findsNothing);
     expect(
-      tester
-          .widget<FilterChip>(find.byKey(const Key('additional_skill_Other')))
-          .selected,
-      isFalse,
+      find.descendant(
+        of: find.byKey(const Key('worker_working_type')),
+        matching: find.text('Working type'),
+      ),
+      findsOneWidget,
     );
+
+    await tester.tap(find.byKey(const Key('worker_working_type')));
+    await tester.pumpAndSettle();
+    expect(find.text('Part Time'), findsOneWidget);
+    expect(find.text('Full Time'), findsOneWidget);
+    await tester.tap(find.text('Part Time').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('worker_working_type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Full Time').last);
+    await tester.pumpAndSettle();
+
+    await _fillForm(tester, includeDescription: false);
+    await tester.tap(find.byKey(const Key('worker_save_profile')));
+    await tester.pumpAndSettle();
+
+    expect(repo.saveCalls, 1);
+    expect(repo.lastInput!.description, '');
+    expect(repo.lastInput!.workingType, 'Full Time');
+    expect(repo.storedProfile!.status, WorkerVerificationStatus.pending);
+  });
+
+  testWidgets('primary skill list uses Construction Worker instead of Mason', (
+    WidgetTester tester,
+  ) async {
+    final FakeWorkerHiringRepository repo = FakeWorkerHiringRepository(
+      profile: fakeWorker(primarySkill: 'Mason', workingType: 'Part Time'),
+    );
+    await _pumpRegistration(tester, repo);
+
+    // Legacy Mason profiles are seeded as Construction Worker.
+    expect(find.text('Construction Worker'), findsOneWidget);
+    expect(find.text('Mason'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('worker_primary_skill')));
+    await tester.pumpAndSettle();
+    expect(find.text('Construction Worker'), findsWidgets);
+    expect(find.text('Mason'), findsNothing);
+
+    await tester.tap(find.text('Construction Worker').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('worker_save_profile')));
+    await tester.pumpAndSettle();
+
+    expect(repo.saveCalls, 1);
+    expect(repo.lastInput!.primarySkill, 'Construction Worker');
   });
 }

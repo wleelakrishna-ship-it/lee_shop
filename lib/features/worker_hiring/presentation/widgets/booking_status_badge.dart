@@ -17,17 +17,28 @@ class BookingStatusBadge extends StatelessWidget {
         colors.tertiaryContainer,
         colors.onTertiaryContainer,
       ),
-      WorkerBookingStatus.accepted || WorkerBookingStatus.inProgress => (
+      WorkerBookingStatus.accepted ||
+      WorkerBookingStatus.inProgress ||
+      WorkerBookingStatus.confirmed => (
         colors.primaryContainer,
         colors.onPrimaryContainer,
       ),
-      WorkerBookingStatus.completed => (
+      WorkerBookingStatus.completed || WorkerBookingStatus.workDone => (
         colors.secondaryContainer,
         colors.onSecondaryContainer,
       ),
-      WorkerBookingStatus.rejected || WorkerBookingStatus.cancelled => (
+      WorkerBookingStatus.rejected ||
+      WorkerBookingStatus.cancelled ||
+      WorkerBookingStatus.expired ||
+      WorkerBookingStatus.disputed => (
         colors.errorContainer,
         colors.onErrorContainer,
+      ),
+      WorkerBookingStatus.pendingAdvance ||
+      WorkerBookingStatus.awaitingWorker ||
+      WorkerBookingStatus.balanceDue => (
+        colors.tertiaryContainer,
+        colors.onTertiaryContainer,
       ),
       WorkerBookingStatus.unknown => (
         colors.surfaceContainerHighest,

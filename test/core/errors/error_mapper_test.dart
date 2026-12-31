@@ -53,4 +53,39 @@ void main() {
     expect(mapped, isA<UnexpectedException>());
     expect(mapped.userMessage, isNot(contains('secret_table')));
   });
+
+  test('maps Phase 5 Work Hire rate limits safely', () {
+    final AppException dbLimited = mapError(
+      PostgrestException(
+        message: 'Too many requests. Please wait a moment and try again.',
+        code: 'WH429',
+      ),
+    );
+    expect(dbLimited, isA<RateLimitedException>());
+    expect(
+      dbLimited.userMessage,
+      'Too many requests. Please wait a moment and try again.',
+    );
+
+    final AppException edgeLimited = mapError(
+      FunctionException(
+        status: 429,
+        details: <String, dynamic>{
+          'error': <String, dynamic>{
+            'code': 'RATE_LIMITED',
+            'message': 'Please slow down.',
+          },
+        },
+      ),
+    );
+    expect(edgeLimited, isA<RateLimitedException>());
+    expect(edgeLimited.userMessage, 'Please slow down.');
+
+    final AppException statusLimited = mapError(FunctionException(status: 429));
+    expect(statusLimited, isA<RateLimitedException>());
+    expect(
+      statusLimited.userMessage,
+      'Too many requests. Please wait a moment and try again.',
+    );
+  });
 }
