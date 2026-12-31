@@ -11,11 +11,13 @@ abstract final class Env {
 
   /// Rollout flag for the Work Hire marketplace module.
   ///
-  /// Off unless the build passes `--dart-define=WORKER_HIRING_ENABLED=true`
-  /// (or the same key in `env/dev.json`). The flag only hides navigation; all
-  /// authorization stays server-side.
+  /// Enabled by default so release builds expose Work Hire. It can be turned
+  /// off with `--dart-define=WORKER_HIRING_ENABLED=false` or the same key in
+  /// `env/dev.json`. The flag only hides navigation; all authorization stays
+  /// server-side.
   static const bool workerHiringEnabled = bool.fromEnvironment(
     'WORKER_HIRING_ENABLED',
+    defaultValue: true,
   );
 
   static bool get hasSupabaseConfig =>

@@ -51,6 +51,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   String? _selectedCategoryId;
   int _bannerIndex = 0;
   bool _loading = true;
+  bool _openingWorkHire = false;
   String? _error;
 
   @override
@@ -114,6 +115,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _onDestinationSelected(StoreNavDestination destination) {
+    if (destination == StoreNavDestination.workHire) {
+      _openWorkHire();
+      return;
+    }
     if (destination == _selectedDestination) return;
     setState(() => _selectedDestination = destination);
   }
@@ -146,7 +151,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _openWorkHire() async {
-    await context.push(AppRoutes.workHire);
+    if (_openingWorkHire) return;
+    _openingWorkHire = true;
+    try {
+      await context.push(AppRoutes.workHire);
+    } finally {
+      _openingWorkHire = false;
+    }
   }
 
   Future<void> _signOut() async {
@@ -368,6 +379,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         bottomNavigationBar: StoreBottomNavigationBar(
           selectedDestination: _selectedDestination,
           wishlistCount: wishlist.length,
+          showWorkHire: widget.workerHiringEnabled,
           onDestinationSelected: _onDestinationSelected,
         ),
       ),
@@ -380,6 +392,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         return _buildHomeTab(context);
       case StoreNavDestination.categories:
         return _buildCategoriesTab(context);
+      case StoreNavDestination.workHire:
+        return _buildHomeTab(context);
       case StoreNavDestination.wishlist:
         return _buildWishlistTab(context, wishlist);
       case StoreNavDestination.account:

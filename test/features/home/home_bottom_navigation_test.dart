@@ -603,13 +603,13 @@ void main() {
             )
             .destinations
             .length,
-        4,
+        5,
       );
       expect(find.text('Shop Smart, Live Better'), findsOneWidget);
       expect(find.byKey(const Key('home_work_hire_card')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
-    testWidgets('shows four destinations in order with Material 3 styling', (
+    testWidgets('shows five destinations in order with Material 3 styling', (
       WidgetTester tester,
     ) async {
       expect(const HomeScreen().workerHiringEnabled, Env.workerHiringEnabled);
@@ -627,16 +627,17 @@ void main() {
           .cast<NavigationDestination>();
 
       expect(navBar.selectedIndex, 0);
-      expect(destinations.length, 4);
+      expect(destinations.length, 5);
       expect(
         destinations.map((NavigationDestination d) => d.label).toList(),
-        <String>['Home', 'Categories', 'Wishlist', 'Account'],
+        <String>['Home', 'Categories', 'Work Hire', 'Wishlist', 'Account'],
       );
       expect(
         destinations.map((NavigationDestination d) => d.key).toList(),
         <Key?>[
           const Key('bottom_nav_home'),
           const Key('bottom_nav_categories'),
+          const Key('bottom_nav_work_hire'),
           const Key('bottom_nav_wishlist'),
           const Key('bottom_nav_account'),
         ],
@@ -709,6 +710,19 @@ void main() {
             .widget<Icon>(
               find
                   .descendant(
+                    of: find.byKey(const Key('bottom_nav_work_hire')),
+                    matching: find.byType(Icon),
+                  )
+                  .first,
+            )
+            .icon,
+        Icons.handyman_outlined,
+      );
+      expect(
+        tester
+            .widget<Icon>(
+              find
+                  .descendant(
                     of: find.byKey(const Key('bottom_nav_wishlist')),
                     matching: find.byType(Icon),
                   )
@@ -732,7 +746,6 @@ void main() {
       );
 
       for (final String forbidden in <String>[
-        'Work Hire',
         'Cart',
         'My Orders',
         'Settings',
@@ -743,10 +756,11 @@ void main() {
         );
       }
 
-      final double expectedWidth = 430 / 4;
+      final double expectedWidth = 430 / 5;
       for (final String key in <String>[
         'bottom_nav_home',
         'bottom_nav_categories',
+        'bottom_nav_work_hire',
         'bottom_nav_wishlist',
         'bottom_nav_account',
       ]) {
@@ -794,14 +808,14 @@ void main() {
       await tester.tap(_navDestination('Wishlist'));
       await tester.pumpAndSettle();
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(_selectedIndex(tester), 2);
+      expect(_selectedIndex(tester), 3);
       expect(find.text('My Wishlist'), findsOneWidget);
 
       await tester.tap(_navDestination('Account'));
       await tester.tap(_navDestination('Account'));
       await tester.pumpAndSettle();
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(_selectedIndex(tester), 3);
+      expect(_selectedIndex(tester), 4);
       expect(find.text('Test Customer'), findsOneWidget);
 
       await _tapNav(tester, 'Home');
@@ -827,6 +841,17 @@ void main() {
       final _StoreHarness harness = await _pumpStore(tester);
 
       expect(find.byKey(const Key('home_work_hire_card')), findsOneWidget);
+
+      // Work Hire opens directly from the bottom navigation bar.
+      await _tapNav(tester, 'Work Hire');
+      expect(find.byType(WorkHireHomeScreen), findsOneWidget);
+      expect(find.text('Find Workers'), findsOneWidget);
+      expect(find.text('Register as Worker'), findsOneWidget);
+      expect(harness.router.canPop(), isTrue);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(_selectedIndex(tester), 0);
 
       await _openMenu(tester);
       expect(find.byKey(const Key('home_menu_work_hire')), findsOneWidget);
@@ -1030,7 +1055,7 @@ void main() {
       final _StoreHarness harness = await _pumpStore(tester);
 
       await _tapNav(tester, 'Wishlist');
-      expect(_selectedIndex(tester), 2);
+      expect(_selectedIndex(tester), 3);
       expect(find.text('Your wishlist is empty'), findsOneWidget);
 
       await _tapNav(tester, 'Home');
@@ -1292,12 +1317,13 @@ void main() {
       for (final String key in <String>[
         'bottom_nav_home',
         'bottom_nav_categories',
+        'bottom_nav_work_hire',
         'bottom_nav_wishlist',
         'bottom_nav_account',
       ]) {
         expect(
           tester.getSize(find.byKey(Key(key))).width,
-          moreOrLessEquals(320 / 4),
+          moreOrLessEquals(320 / 5),
         );
       }
 
@@ -1316,11 +1342,11 @@ void main() {
 
       await _tapNav(tester, 'Wishlist');
       expect(tester.takeException(), isNull);
-      expect(_selectedIndex(tester), 2);
+      expect(_selectedIndex(tester), 3);
 
       await _tapNav(tester, 'Account');
       expect(tester.takeException(), isNull);
-      expect(_selectedIndex(tester), 3);
+      expect(_selectedIndex(tester), 4);
 
       await _tapNav(tester, 'Home');
       expect(tester.takeException(), isNull);

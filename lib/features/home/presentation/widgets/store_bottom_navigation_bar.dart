@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 
 /// Top-level storefront destinations shown in the bottom navigation bar.
-enum StoreNavDestination { home, categories, wishlist, account }
+enum StoreNavDestination { home, categories, workHire, wishlist, account }
 
 /// Rounded white bottom navigation bar for the Lee Shop storefront.
 class StoreBottomNavigationBar extends StatelessWidget {
@@ -12,10 +12,12 @@ class StoreBottomNavigationBar extends StatelessWidget {
     required this.selectedDestination,
     required this.wishlistCount,
     required this.onDestinationSelected,
+    this.showWorkHire = false,
   });
 
   final StoreNavDestination selectedDestination;
   final int wishlistCount;
+  final bool showWorkHire;
   final ValueChanged<StoreNavDestination> onDestinationSelected;
 
   /// Duration of the Material 3 destination selection animation.
@@ -24,10 +26,13 @@ class StoreBottomNavigationBar extends StatelessWidget {
   );
 
   /// Destinations currently visible, in display order.
-  static List<StoreNavDestination> destinationsFor() {
-    return const <StoreNavDestination>[
+  static List<StoreNavDestination> destinationsFor({
+    bool showWorkHire = false,
+  }) {
+    return <StoreNavDestination>[
       StoreNavDestination.home,
       StoreNavDestination.categories,
+      if (showWorkHire) StoreNavDestination.workHire,
       StoreNavDestination.wishlist,
       StoreNavDestination.account,
     ];
@@ -36,7 +41,9 @@ class StoreBottomNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
-    final List<StoreNavDestination> destinations = destinationsFor();
+    final List<StoreNavDestination> destinations = destinationsFor(
+      showWorkHire: showWorkHire,
+    );
     final int selectedIndex = destinations.indexOf(selectedDestination);
 
     return NavigationBarTheme(
@@ -93,6 +100,13 @@ class StoreBottomNavigationBar extends StatelessWidget {
           icon: Icon(Icons.grid_view_rounded),
           selectedIcon: Icon(Icons.grid_view_rounded),
           label: 'Categories',
+        );
+      case StoreNavDestination.workHire:
+        return const NavigationDestination(
+          key: Key('bottom_nav_work_hire'),
+          icon: Icon(Icons.handyman_outlined),
+          selectedIcon: Icon(Icons.handyman_rounded),
+          label: 'Work Hire',
         );
       case StoreNavDestination.wishlist:
         return NavigationDestination(
