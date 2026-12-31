@@ -1,24 +1,21 @@
 import 'package:flutter/material.dart';
 
-/// Top-level storefront destinations shown in the bottom navigation bar.
-enum StoreNavDestination { home, workHire, cart, categories }
+import '../../../../app/theme/app_theme.dart';
 
-/// Material 3 bottom navigation bar for the storefront home screen.
-///
-/// Destinations are always laid out with equal width. When Work Hire is
-/// disabled the remaining destinations are redistributed automatically.
+/// Top-level storefront destinations shown in the bottom navigation bar.
+enum StoreNavDestination { home, categories, wishlist, account }
+
+/// Rounded white bottom navigation bar for the Lee Shop storefront.
 class StoreBottomNavigationBar extends StatelessWidget {
   const StoreBottomNavigationBar({
     super.key,
     required this.selectedDestination,
-    required this.cartItemCount,
-    required this.showWorkHire,
+    required this.wishlistCount,
     required this.onDestinationSelected,
   });
 
   final StoreNavDestination selectedDestination;
-  final int cartItemCount;
-  final bool showWorkHire;
+  final int wishlistCount;
   final ValueChanged<StoreNavDestination> onDestinationSelected;
 
   /// Duration of the Material 3 destination selection animation.
@@ -27,24 +24,19 @@ class StoreBottomNavigationBar extends StatelessWidget {
   );
 
   /// Destinations currently visible, in display order.
-  static List<StoreNavDestination> destinationsFor({
-    required bool showWorkHire,
-  }) {
-    return <StoreNavDestination>[
+  static List<StoreNavDestination> destinationsFor() {
+    return const <StoreNavDestination>[
       StoreNavDestination.home,
-      if (showWorkHire) StoreNavDestination.workHire,
-      StoreNavDestination.cart,
       StoreNavDestination.categories,
+      StoreNavDestination.wishlist,
+      StoreNavDestination.account,
     ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
-    final List<StoreNavDestination> destinations = destinationsFor(
-      showWorkHire: showWorkHire,
-    );
+    final List<StoreNavDestination> destinations = destinationsFor();
     final int selectedIndex = destinations.indexOf(selectedDestination);
 
     return NavigationBarTheme(
@@ -52,15 +44,16 @@ class StoreBottomNavigationBar extends StatelessWidget {
         labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
           final bool selected = states.contains(WidgetState.selected);
           return text.labelMedium?.copyWith(
-            color: selected ? colors.primary : colors.onSurfaceVariant,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? AppTheme.brandBlue : const Color(0xFF94A3B8),
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            fontSize: 11.5,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((states) {
           final bool selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 24,
-            color: selected ? colors.primary : colors.onSurfaceVariant,
+            color: selected ? AppTheme.brandBlue : const Color(0xFF94A3B8),
           );
         }),
       ),
@@ -71,11 +64,11 @@ class StoreBottomNavigationBar extends StatelessWidget {
             onDestinationSelected(destinations[index]),
         animationDuration: selectionAnimationDuration,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        backgroundColor: colors.surface,
+        backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
-        shadowColor: colors.shadow.withValues(alpha: 0.12),
-        indicatorColor: colors.primaryContainer,
-        elevation: 3,
+        shadowColor: const Color(0xFF0F172A).withValues(alpha: 0.10),
+        indicatorColor: const Color(0xFFEFF6FF),
+        elevation: 8,
         height: 72,
         destinations: <Widget>[
           for (final StoreNavDestination destination in destinations)
@@ -90,23 +83,9 @@ class StoreBottomNavigationBar extends StatelessWidget {
       case StoreNavDestination.home:
         return const NavigationDestination(
           key: Key('bottom_nav_home'),
-          icon: Icon(Icons.home_rounded),
+          icon: Icon(Icons.home_outlined),
           selectedIcon: Icon(Icons.home_rounded),
           label: 'Home',
-        );
-      case StoreNavDestination.workHire:
-        return const NavigationDestination(
-          key: Key('bottom_nav_work_hire'),
-          icon: Icon(Icons.work_outline_rounded),
-          selectedIcon: Icon(Icons.work_outline_rounded),
-          label: 'Work Hire',
-        );
-      case StoreNavDestination.cart:
-        return NavigationDestination(
-          key: const Key('bottom_nav_cart'),
-          icon: _cartIcon(),
-          selectedIcon: _cartIcon(),
-          label: 'Cart',
         );
       case StoreNavDestination.categories:
         return const NavigationDestination(
@@ -115,15 +94,32 @@ class StoreBottomNavigationBar extends StatelessWidget {
           selectedIcon: Icon(Icons.grid_view_rounded),
           label: 'Categories',
         );
+      case StoreNavDestination.wishlist:
+        return NavigationDestination(
+          key: const Key('bottom_nav_wishlist'),
+          icon: _wishlistIcon(false),
+          selectedIcon: _wishlistIcon(true),
+          label: 'Wishlist',
+        );
+      case StoreNavDestination.account:
+        return const NavigationDestination(
+          key: Key('bottom_nav_account'),
+          icon: Icon(Icons.person_outline_rounded),
+          selectedIcon: Icon(Icons.person_rounded),
+          label: 'Account',
+        );
     }
   }
 
-  Widget _cartIcon() {
+  Widget _wishlistIcon(bool selected) {
     return Badge(
-      key: const Key('bottom_nav_cart_badge'),
-      isLabelVisible: cartItemCount > 0,
-      label: Text('$cartItemCount'),
-      child: const Icon(Icons.shopping_cart_outlined),
+      key: const Key('bottom_nav_wishlist_badge'),
+      isLabelVisible: wishlistCount > 0,
+      backgroundColor: AppTheme.brandOrange,
+      label: Text('$wishlistCount'),
+      child: Icon(
+        selected ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+      ),
     );
   }
 }

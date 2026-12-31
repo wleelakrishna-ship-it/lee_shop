@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_routes.dart';
+import '../../../app/theme/app_theme.dart';
 import '../../catalog/data/models/category_model.dart';
 import '../../catalog/presentation/providers/catalog_providers.dart';
 import '../../auth/presentation/providers/auth_providers.dart';
@@ -12,6 +13,7 @@ import '../../orders/presentation/orders_screen.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_view.dart';
 import 'product_list_screen.dart';
+import 'widgets/store_category_grid.dart';
 
 class CategoryBrowseScreen extends ConsumerStatefulWidget {
   const CategoryBrowseScreen({super.key, this.embedded = false});
@@ -60,7 +62,6 @@ class _CategoryBrowseScreenState extends ConsumerState<CategoryBrowseScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authNotifierProvider);
     final bool isLoggedIn = authState.value != null;
-    // Simple cart count - check cart notifier
     final cartItemCount = ref.watch(cartNotifierProvider).value?.itemCount ?? 0;
     final Widget content = _buildContent(context);
 
@@ -76,6 +77,7 @@ class _CategoryBrowseScreenState extends ConsumerState<CategoryBrowseScreen> {
                 .push(MaterialPageRoute(builder: (_) => const CartScreen())),
             icon: Badge(
               isLabelVisible: cartItemCount > 0,
+              backgroundColor: const Color(0xFFEF4444),
               label: Text('$cartItemCount'),
               child: const Icon(Icons.shopping_cart_outlined),
             ),
@@ -86,7 +88,7 @@ class _CategoryBrowseScreenState extends ConsumerState<CategoryBrowseScreen> {
                 .push(MaterialPageRoute(builder: (_) => const OrdersScreen())),
             icon: const Icon(Icons.receipt_long_outlined),
           ),
-          if (isLoggedIn) ...[
+          if (isLoggedIn)
             IconButton(
               tooltip: 'Sign out',
               onPressed: () async {
@@ -95,7 +97,6 @@ class _CategoryBrowseScreenState extends ConsumerState<CategoryBrowseScreen> {
               },
               icon: const Icon(Icons.logout),
             ),
-          ],
         ],
       ),
       body: content,
@@ -120,45 +121,22 @@ class _CategoryBrowseScreenState extends ConsumerState<CategoryBrowseScreen> {
       );
     }
 
-    final Widget grid = GridView.builder(
-      padding: widget.embedded ? EdgeInsets.zero : const EdgeInsets.all(16),
-      shrinkWrap: widget.embedded,
-      primary: widget.embedded ? false : null,
-      physics: widget.embedded
-          ? const NeverScrollableScrollPhysics()
-          : const AlwaysScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+    return RefreshIndicator(
+      color: AppTheme.brandOrange,
+      onRefresh: _load,
+      child: StoreCategoryGrid(
+        categories: _categories,
+        shrinkWrap: false,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
         crossAxisCount: 2,
-        childAspectRatio: 1.2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-      ),
-      itemCount: _categories.length,
-      itemBuilder: (ctx, i) {
-        final c = _categories[i];
-        return Card(
-          child: InkWell(
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    ProductListScreen(categoryId: c.id, categoryName: c.name),
-              ),
-            ),
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Text(
-                  c.name,
-                  style: Theme.of(context).textTheme.titleMedium,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
+        onCategoryTap: (CategoryModel c) => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                ProductListScreen(categoryId: c.id, categoryName: c.name),
           ),
-        );
-      },
+        ),
+      ),
     );
-
-    return grid;
   }
 }

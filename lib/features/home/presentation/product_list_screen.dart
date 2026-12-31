@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/app_theme.dart';
 import '../../cart/presentation/cart_screen.dart';
+import '../../cart/presentation/providers/cart_notifier.dart';
 import '../../catalog/data/models/product_model.dart';
 import '../../catalog/presentation/providers/catalog_providers.dart';
-import '../../../core/format/money.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_view.dart';
-import 'product_detail_screen.dart';
+import 'widgets/store_product_card.dart';
 
 class ProductListScreen extends ConsumerStatefulWidget {
   const ProductListScreen({
@@ -57,22 +58,34 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
   @override
   Widget build(BuildContext context) {
     final repo = ref.watch(productRepositoryProvider);
+    final int cartCount = ref.watch(cartNotifierProvider).value?.itemCount ?? 0;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.categoryName),
         actions: [
           IconButton(
             tooltip: 'Cart',
-            icon: const Icon(Icons.shopping_cart_outlined),
             onPressed: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const CartScreen())),
+            icon: Badge(
+              isLabelVisible: cartCount > 0,
+              backgroundColor: const Color(0xFFEF4444),
+              label: Text('$cartCount'),
+              child: const Icon(Icons.shopping_cart_outlined),
+            ),
           ),
+          const SizedBox(width: 6),
         ],
       ),
       body: _loading
           ? const LoadingView()
           : _error != null
-          ? Center(child: Text(_error!))
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(_error!, textAlign: TextAlign.center),
+              ),
+            )
           : _products.isEmpty
           ? const EmptyState(
               icon: Icons.inventory_2_outlined,
@@ -80,85 +93,27 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
               message: 'Check back soon.',
             )
           : RefreshIndicator(
+              color: AppTheme.brandOrange,
               onRefresh: _load,
-              child: ListView.separated(
-                padding: const EdgeInsets.all(12),
+              child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                physics: const AlwaysScrollableScrollPhysics(),
                 itemCount: _products.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (ctx, i) {
+                itemBuilder: (BuildContext context, int i) {
                   final ProductModel p = _products[i];
                   final String? imageUrl =
                       p.primaryImagePath == null || repo == null
                       ? null
                       : repo.getPublicImageUrl(p.primaryImagePath!);
-                  final bool outOfStock =
-                      p.stockQuantity != null && p.stockQuantity! <= 0;
-                  return Card(
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.all(10),
-                      leading: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: SizedBox(
-                          width: 64,
-                          height: 64,
-                          child: imageUrl == null
-                              ? Container(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .surfaceContainerHighest,
-                                  child: const Icon(Icons.image_outlined),
-                                )
-                              : Image.network(
-                                  imageUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Container(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainerHighest,
-                                    child: const Icon(
-                                      Icons.broken_image_outlined,
-                                    ),
-                                  ),
-                                ),
-                        ),
-                      ),
-                      title: Text(p.name),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${Money.formatPaise(p.pricePaise)} / ${p.unit.name}',
-                          ),
-                          Text(
-                            outOfStock
-                                ? 'Out of stock'
-                                : p.stockQuantity == null
-                                ? 'Stock not tracked'
-                                : 'In stock: ${_formatQty(p.stockQuantity!)} ${p.unit.name}',
-                            style: TextStyle(
-                              color: outOfStock
-                                  ? Theme.of(context).colorScheme.error
-                                  : Theme.of(context).colorScheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => ProductDetailScreen(product: p),
-                        ),
-                      ),
-                    ),
+                  return StoreProductCard(
+                    key: ValueKey<String>('category_product_${p.id}'),
+                    product: p,
+                    imageUrl: imageUrl,
+                    showBestSeller: i == 0,
                   );
                 },
               ),
             ),
     );
-  }
-
-  static String _formatQty(double value) {
-    if (value == value.roundToDouble()) return value.toStringAsFixed(0);
-    return value.toString();
   }
 }

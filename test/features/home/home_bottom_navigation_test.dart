@@ -27,7 +27,6 @@ import 'package:lee_shop/features/catalog/data/repositories/category_repository.
 import 'package:lee_shop/features/catalog/data/repositories/product_repository.dart';
 import 'package:lee_shop/features/catalog/presentation/providers/catalog_providers.dart';
 import 'package:lee_shop/features/checkout/presentation/checkout_screen.dart';
-import 'package:lee_shop/features/home/presentation/category_browse_screen.dart';
 import 'package:lee_shop/features/home/presentation/home_screen.dart';
 import 'package:lee_shop/features/home/presentation/product_detail_screen.dart';
 import 'package:lee_shop/features/home/presentation/product_list_screen.dart';
@@ -37,6 +36,7 @@ import 'package:lee_shop/features/settings/presentation/settings_screen.dart';
 import 'package:lee_shop/features/worker_hiring/presentation/providers/worker_hiring_providers.dart';
 import 'package:lee_shop/features/worker_hiring/presentation/screens/find_workers_screen.dart';
 import 'package:lee_shop/features/worker_hiring/presentation/screens/marketplace_home_screen.dart';
+import 'package:lee_shop/features/wishlist/presentation/providers/wishlist_provider.dart';
 
 import '../worker_hiring/fake_worker_hiring_repository.dart';
 
@@ -492,11 +492,16 @@ NavigationBar _navigationBar(WidgetTester tester) {
 int _selectedIndex(WidgetTester tester) => _navigationBar(tester).selectedIndex;
 
 Badge _cartBadge(WidgetTester tester) {
-  return tester.widget<Badge>(find.byKey(const Key('bottom_nav_cart_badge')));
+  return tester.widget<Badge>(find.byKey(const Key('home_cart_badge')));
 }
 
 String _cartBadgeCount(WidgetTester tester) {
   return (_cartBadge(tester).label! as Text).data!;
+}
+
+Future<void> _openMenu(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('home_menu_button')));
+  await tester.pumpAndSettle();
 }
 
 bool _homeCanPop(WidgetTester tester) {
@@ -600,11 +605,10 @@ void main() {
             .length,
         4,
       );
-      expect(find.text('Browse categories'), findsOneWidget);
-      expect(find.byKey(const Key('home_work_hire_card')), findsNothing);
+      expect(find.text('Shop Smart, Live Better'), findsOneWidget);
+      expect(find.byKey(const Key('home_work_hire_card')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
-
     testWidgets('shows four destinations in order with Material 3 styling', (
       WidgetTester tester,
     ) async {
@@ -618,8 +622,6 @@ void main() {
       expect(barFinder, findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
 
-      final BuildContext barContext = tester.element(barFinder);
-      final ColorScheme colors = Theme.of(barContext).colorScheme;
       final NavigationBar navBar = _navigationBar(tester);
       final List<NavigationDestination> destinations = navBar.destinations
           .cast<NavigationDestination>();
@@ -628,20 +630,20 @@ void main() {
       expect(destinations.length, 4);
       expect(
         destinations.map((NavigationDestination d) => d.label).toList(),
-        <String>['Home', 'Work Hire', 'Cart', 'Categories'],
+        <String>['Home', 'Categories', 'Wishlist', 'Account'],
       );
       expect(
         destinations.map((NavigationDestination d) => d.key).toList(),
         <Key?>[
           const Key('bottom_nav_home'),
-          const Key('bottom_nav_work_hire'),
-          const Key('bottom_nav_cart'),
           const Key('bottom_nav_categories'),
+          const Key('bottom_nav_wishlist'),
+          const Key('bottom_nav_account'),
         ],
       );
-      expect(navBar.backgroundColor, colors.surface);
-      expect(navBar.indicatorColor, colors.primaryContainer);
-      expect(navBar.elevation, 3);
+      expect(navBar.backgroundColor, Colors.white);
+      expect(navBar.indicatorColor, const Color(0xFFEFF6FF));
+      expect(navBar.elevation, 8);
       expect(
         navBar.labelBehavior,
         NavigationDestinationLabelBehavior.alwaysShow,
@@ -652,7 +654,6 @@ void main() {
       );
       expect(navBar.height, 72);
 
-      // Theme selects destinations in the primary colour.
       final NavigationBarTheme barTheme = tester.widget<NavigationBarTheme>(
         find
             .ancestor(of: barFinder, matching: find.byType(NavigationBarTheme))
@@ -662,29 +663,30 @@ void main() {
         barTheme.data.iconTheme!.resolve(<WidgetState>{
           WidgetState.selected,
         })!.color,
-        colors.primary,
+        AppTheme.brandBlue,
       );
       expect(
         barTheme.data.iconTheme!.resolve(<WidgetState>{})!.color,
-        colors.onSurfaceVariant,
+        const Color(0xFF94A3B8),
       );
       expect(
         tester.widget<Text>(_navDestination('Home')).style?.color,
-        colors.primary,
+        AppTheme.brandBlue,
       );
       expect(
-        tester.widget<Text>(_navDestination('Cart')).style?.color,
-        colors.onSurfaceVariant,
+        tester.widget<Text>(_navDestination('Account')).style?.color,
+        const Color(0xFF94A3B8),
       );
 
-      // Exact icons requested for each destination.
       expect(
         tester
             .widget<Icon>(
-              find.descendant(
-                of: find.byKey(const Key('bottom_nav_home')),
-                matching: find.byType(Icon),
-              ),
+              find
+                  .descendant(
+                    of: find.byKey(const Key('bottom_nav_home')),
+                    matching: find.byType(Icon),
+                  )
+                  .first,
             )
             .icon,
         Icons.home_rounded,
@@ -692,43 +694,48 @@ void main() {
       expect(
         tester
             .widget<Icon>(
-              find.descendant(
-                of: find.byKey(const Key('bottom_nav_work_hire')),
-                matching: find.byType(Icon),
-              ),
-            )
-            .icon,
-        Icons.work_outline_rounded,
-      );
-      expect(
-        tester
-            .widget<Icon>(
-              find.descendant(
-                of: find.byKey(const Key('bottom_nav_cart')),
-                matching: find.byType(Icon),
-              ),
-            )
-            .icon,
-        Icons.shopping_cart_outlined,
-      );
-      expect(
-        tester
-            .widget<Icon>(
-              find.descendant(
-                of: find.byKey(const Key('bottom_nav_categories')),
-                matching: find.byType(Icon),
-              ),
+              find
+                  .descendant(
+                    of: find.byKey(const Key('bottom_nav_categories')),
+                    matching: find.byType(Icon),
+                  )
+                  .first,
             )
             .icon,
         Icons.grid_view_rounded,
       );
+      expect(
+        tester
+            .widget<Icon>(
+              find
+                  .descendant(
+                    of: find.byKey(const Key('bottom_nav_wishlist')),
+                    matching: find.byType(Icon),
+                  )
+                  .first,
+            )
+            .icon,
+        Icons.favorite_border_rounded,
+      );
+      expect(
+        tester
+            .widget<Icon>(
+              find
+                  .descendant(
+                    of: find.byKey(const Key('bottom_nav_account')),
+                    matching: find.byType(Icon),
+                  )
+                  .first,
+            )
+            .icon,
+        Icons.person_outline_rounded,
+      );
 
-      // No extra destinations inside the bar.
       for (final String forbidden in <String>[
+        'Work Hire',
+        'Cart',
         'My Orders',
-        'Orders',
         'Settings',
-        'Profile',
       ]) {
         expect(
           find.descendant(of: barFinder, matching: find.text(forbidden)),
@@ -736,13 +743,12 @@ void main() {
         );
       }
 
-      // Equal widths across all four destinations.
       final double expectedWidth = 430 / 4;
       for (final String key in <String>[
         'bottom_nav_home',
-        'bottom_nav_work_hire',
-        'bottom_nav_cart',
         'bottom_nav_categories',
+        'bottom_nav_wishlist',
+        'bottom_nav_account',
       ]) {
         expect(
           tester.getSize(find.byKey(Key(key))).width,
@@ -750,16 +756,14 @@ void main() {
         );
       }
 
-      // Existing Home content and no nested AppBar. The Work Hire card is
-      // removed from storefront content; navigation stays in the bottom bar.
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(AppBar), findsOneWidget);
-      expect(find.byType(CategoryBrowseScreen), findsOneWidget);
-      expect(find.text('Browse categories'), findsOneWidget);
-      expect(find.byKey(const Key('home_work_hire_card')), findsNothing);
-      expect(find.byKey(const Key('bottom_nav_work_hire')), findsOneWidget);
-      expect(find.text('Vegetables'), findsOneWidget);
-      expect(find.text('Fruits'), findsOneWidget);
+      expect(find.text('Shop Smart, Live Better'), findsOneWidget);
+      expect(find.byKey(const Key('home_search_field')), findsOneWidget);
+      expect(find.byKey(const Key('home_banner')), findsOneWidget);
+      expect(find.byKey(const Key('home_work_hire_card')), findsOneWidget);
+      expect(find.text('Vegetables'), findsWidgets);
+      expect(find.text('Fruits'), findsWidgets);
       expect(harness.categoryRepo.getCategoriesCalls, 1);
       expect(_cartBadge(tester).isLabelVisible, isFalse);
       expect(tester.takeException(), isNull);
@@ -770,7 +774,6 @@ void main() {
     ) async {
       final _StoreHarness harness = await _pumpStore(tester);
 
-      // Repeated Home taps keep a single HomeScreen and root route.
       await tester.tap(_navDestination('Home'));
       await tester.tap(_navDestination('Home'));
       await tester.pumpAndSettle();
@@ -778,21 +781,34 @@ void main() {
       expect(harness.router.canPop(), isFalse);
       expect(_selectedIndex(tester), 0);
 
-      // Repeated Categories taps switch in place once.
       await tester.tap(_navDestination('Categories'));
       await tester.tap(_navDestination('Categories'));
       await tester.pumpAndSettle();
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.byType(CategoryBrowseScreen), findsOneWidget);
       expect(find.byType(AppBar), findsOneWidget);
-      expect(_selectedIndex(tester), 3);
+      expect(_selectedIndex(tester), 1);
+      expect(find.text('Popular Products'), findsOneWidget);
       expect(harness.categoryRepo.getCategoriesCalls, 1);
+
+      await tester.tap(_navDestination('Wishlist'));
+      await tester.tap(_navDestination('Wishlist'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(_selectedIndex(tester), 2);
+      expect(find.text('My Wishlist'), findsOneWidget);
+
+      await tester.tap(_navDestination('Account'));
+      await tester.tap(_navDestination('Account'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(_selectedIndex(tester), 3);
+      expect(find.text('Test Customer'), findsOneWidget);
+
       await _tapNav(tester, 'Home');
       expect(_selectedIndex(tester), 0);
 
-      // Double-tapping Cart before navigation settles pushes one CartScreen.
-      await tester.tap(_navDestination('Cart'));
-      await tester.tap(_navDestination('Cart'), warnIfMissed: false);
+      // Cart stays a single pushed screen via the branded AppBar action.
+      await tester.tap(find.byKey(const Key('home_cart_button')));
       await tester.pumpAndSettle();
       expect(find.byType(CartScreen), findsOneWidget);
       expect(find.byType(HomeScreen, skipOffstage: false), findsOneWidget);
@@ -801,38 +817,26 @@ void main() {
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(CartScreen), findsNothing);
       expect(_selectedIndex(tester), 0);
-
-      // Double-tapping Work Hire before navigation settles pushes one route.
-      await tester.tap(_navDestination('Work Hire'));
-      await tester.tap(_navDestination('Work Hire'), warnIfMissed: false);
-      await tester.pumpAndSettle();
-      expect(find.byType(WorkHireHomeScreen), findsOneWidget);
-      expect(find.byType(HomeScreen, skipOffstage: false), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.byType(WorkHireHomeScreen), findsNothing);
-      expect(_selectedIndex(tester), 0);
       expect(harness.router.canPop(), isFalse);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Work Hire opens existing route and returns Home on back', (
+    testWidgets('Work Hire opens from the menu and returns Home on back', (
       WidgetTester tester,
     ) async {
       final _StoreHarness harness = await _pumpStore(tester);
 
-      // Home content no longer has the Work Hire card.
-      expect(find.byKey(const Key('home_work_hire_card')), findsNothing);
+      expect(find.byKey(const Key('home_work_hire_card')), findsOneWidget);
 
-      // Bottom destination opens the Work Hire route.
-      await _tapNav(tester, 'Work Hire');
+      await _openMenu(tester);
+      expect(find.byKey(const Key('home_menu_work_hire')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('home_menu_work_hire')));
+      await tester.pumpAndSettle();
       expect(find.byType(WorkHireHomeScreen), findsOneWidget);
       expect(find.text('Find Workers'), findsOneWidget);
       expect(find.text('Register as Worker'), findsOneWidget);
       expect(harness.router.canPop(), isTrue);
 
-      // Nested Work Hire screens return to Work Hire, then Home.
       await tester.tap(find.byKey(const Key('work_hire_find_workers_card')));
       await tester.pumpAndSettle();
       expect(find.byType(FindWorkersScreen), findsOneWidget);
@@ -847,75 +851,63 @@ void main() {
       expect(find.byType(WorkHireHomeScreen), findsNothing);
       expect(harness.router.canPop(), isFalse);
       expect(_selectedIndex(tester), 0);
+
+      // Work Hire is also reachable from the Account tab.
+      await _tapNav(tester, 'Account');
+      expect(find.byKey(const Key('account_work_hire_tile')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets(
-      'feature flag off hides Work Hire and redistributes destinations evenly',
+      'feature flag off hides Work Hire while keeping four nav destinations',
       (WidgetTester tester) async {
-        final _StoreHarness harness = await _pumpStore(
-          tester,
-          workerHiringEnabled: false,
-        );
+        await _pumpStore(tester, workerHiringEnabled: false);
 
         final NavigationBar navBar = _navigationBar(tester);
         final List<NavigationDestination> destinations = navBar.destinations
             .cast<NavigationDestination>();
         expect(
           destinations.map((NavigationDestination d) => d.label).toList(),
-          <String>['Home', 'Cart', 'Categories'],
+          <String>['Home', 'Categories', 'Wishlist', 'Account'],
         );
-        expect(
-          destinations.map((NavigationDestination d) => d.key).toList(),
-          <Key?>[
-            const Key('bottom_nav_home'),
-            const Key('bottom_nav_cart'),
-            const Key('bottom_nav_categories'),
-          ],
-        );
-        expect(find.byKey(const Key('bottom_nav_work_hire')), findsNothing);
-        expect(find.text('Work Hire'), findsNothing);
         expect(find.byKey(const Key('home_work_hire_card')), findsNothing);
-        expect(find.byType(HomeScreen), findsOneWidget);
-        expect(find.byType(AppBar), findsOneWidget);
-        expect(find.byType(CategoryBrowseScreen), findsOneWidget);
-        expect(find.text('Browse categories'), findsOneWidget);
-        expect(find.text('Vegetables'), findsOneWidget);
+        expect(find.text('Work Hire'), findsNothing);
 
-        final double expectedWidth = 430 / 3;
-        expect(
-          tester.getSize(find.byKey(const Key('bottom_nav_home'))).width,
-          moreOrLessEquals(expectedWidth),
-        );
-        expect(
-          tester.getSize(find.byKey(const Key('bottom_nav_cart'))).width,
-          moreOrLessEquals(expectedWidth),
-        );
-        expect(
-          tester.getSize(find.byKey(const Key('bottom_nav_categories'))).width,
-          moreOrLessEquals(expectedWidth),
-        );
+        final double expectedWidth = 430 / 4;
+        for (final String key in <String>[
+          'bottom_nav_home',
+          'bottom_nav_categories',
+          'bottom_nav_wishlist',
+          'bottom_nav_account',
+        ]) {
+          expect(
+            tester.getSize(find.byKey(Key(key))).width,
+            moreOrLessEquals(expectedWidth),
+          );
+        }
 
-        await _tapNav(tester, 'Categories');
-        expect(_selectedIndex(tester), 2);
+        await _openMenu(tester);
+        expect(find.byKey(const Key('home_menu_orders')), findsOneWidget);
         expect(
-          find.text('Browse all product categories to find what you need.'),
+          find.byKey(const Key('home_menu_notifications')),
           findsOneWidget,
         );
-        expect(find.text('Browse categories'), findsNothing);
-        expect(find.byKey(const Key('home_work_hire_card')), findsNothing);
-
-        await _tapNav(tester, 'Home');
-        expect(_selectedIndex(tester), 0);
-        expect(find.text('Browse categories'), findsOneWidget);
-
-        await _tapNav(tester, 'Cart');
-        expect(find.byType(CartScreen), findsOneWidget);
-        await tester.pageBack();
+        expect(find.byKey(const Key('home_menu_settings')), findsOneWidget);
+        expect(find.byKey(const Key('home_menu_sign_out')), findsOneWidget);
+        expect(find.byKey(const Key('home_menu_work_hire')), findsNothing);
+        await tester.tapAt(const Offset(12, 12));
         await tester.pumpAndSettle();
-        expect(find.byType(HomeScreen), findsOneWidget);
-        expect(_selectedIndex(tester), 0);
-        expect(harness.router.canPop(), isFalse);
+
+        await _tapNav(tester, 'Categories');
+        expect(_selectedIndex(tester), 1);
+        expect(find.text('Popular Products'), findsOneWidget);
+        expect(find.text('Vegetables'), findsOneWidget);
+        expect(find.text('Fruits'), findsOneWidget);
+
+        await _tapNav(tester, 'Account');
+        expect(_selectedIndex(tester), 3);
+        expect(find.byKey(const Key('account_work_hire_tile')), findsNothing);
+        expect(find.byKey(const Key('account_orders_tile')), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -944,7 +936,8 @@ void main() {
         expect(_cartBadge(tester).isLabelVisible, isTrue);
         expect(_cartBadgeCount(tester), '2');
 
-        await _tapNav(tester, 'Cart');
+        await tester.tap(find.byKey(const Key('home_cart_button')));
+        await tester.pumpAndSettle();
         expect(find.byType(CartScreen), findsOneWidget);
         expect(find.byType(HomeScreen, skipOffstage: false), findsOneWidget);
         expect(find.text('Cart'), findsWidgets);
@@ -955,7 +948,6 @@ void main() {
         expect(find.text('2 items'), findsOneWidget);
         expect(find.text(Money.formatPaise(30000)), findsOneWidget);
 
-        // Increase Apple quantity from 2 to 3; state updates and persists.
         final Finder appleCard = find.ancestor(
           of: find.text('Apple'),
           matching: find.byType(Card),
@@ -976,7 +968,6 @@ void main() {
           3,
         );
 
-        // Remove Tomato; summary and badge data update.
         final Finder tomatoCard = find.ancestor(
           of: find.text('Tomato'),
           matching: find.byType(Card),
@@ -989,7 +980,6 @@ void main() {
         expect(find.text('1 item'), findsOneWidget);
         expect(find.text(Money.formatPaise(36000)), findsOneWidget);
 
-        // Existing checkout flow remains reachable and returns to Cart.
         await tester.tap(find.text('Proceed to Checkout'));
         await tester.pumpAndSettle();
         expect(find.byType(CheckoutScreen), findsOneWidget);
@@ -1000,7 +990,6 @@ void main() {
         expect(find.text('Apple'), findsOneWidget);
         expect(find.text('Tomato'), findsNothing);
 
-        // Remove the last item; Cart shows empty state.
         final Finder remainingAppleCard = find.ancestor(
           of: find.text('Apple'),
           matching: find.byType(Card),
@@ -1015,7 +1004,6 @@ void main() {
         expect(find.text('Your cart is empty'), findsOneWidget);
         expect(harness.cartRepo.items, isEmpty);
 
-        // Continue shopping pops back to Home with the updated zero badge.
         await tester.tap(find.text('Continue shopping'));
         await tester.pumpAndSettle();
         expect(find.byType(HomeScreen), findsOneWidget);
@@ -1023,48 +1011,72 @@ void main() {
         expect(_cartBadge(tester).isLabelVisible, isFalse);
         expect(_cartBadgeCount(tester), '0');
 
-        // Cart state survives navigating to another destination and back.
         await _tapNav(tester, 'Categories');
-        await _tapNav(tester, 'Cart');
+        await tester.tap(find.byKey(const Key('home_cart_button')));
+        await tester.pumpAndSettle();
         expect(find.byType(CartScreen), findsOneWidget);
         expect(find.text('Your cart is empty'), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
         expect(find.byType(HomeScreen), findsOneWidget);
-        expect(_selectedIndex(tester), 0);
+        expect(_selectedIndex(tester), 1);
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets('Wishlist tab shows saved products and removes them', (
+      WidgetTester tester,
+    ) async {
+      final _StoreHarness harness = await _pumpStore(tester);
+
+      await _tapNav(tester, 'Wishlist');
+      expect(_selectedIndex(tester), 2);
+      expect(find.text('Your wishlist is empty'), findsOneWidget);
+
+      await _tapNav(tester, 'Home');
+      harness.container.read(wishlistProvider.notifier).toggle('prod-apple');
+      await tester.pumpAndSettle();
+
+      await _tapNav(tester, 'Wishlist');
+      expect(find.text('1 saved product'), findsOneWidget);
+      expect(find.text('Apple'), findsOneWidget);
+      expect(find.text('Tomato'), findsNothing);
+
+      final Finder wishlistBadge = find.descendant(
+        of: find.byKey(const Key('bottom_nav_wishlist')),
+        matching: find.byType(Badge),
+      );
+      expect(tester.widget<Badge>(wishlistBadge).isLabelVisible, isTrue);
+
+      await tester.tap(find.byKey(const Key('product_wishlist_prod-apple')));
+      await tester.pumpAndSettle();
+      expect(find.text('Your wishlist is empty'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('wishlist_browse_button')));
+      await tester.pumpAndSettle();
+      expect(_selectedIndex(tester), 0);
+      expect(find.text('Shop Smart, Live Better'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets(
       'Categories reuses storefront content with distinct state and back',
       (WidgetTester tester) async {
         final _StoreHarness harness = await _pumpStore(tester);
 
-        expect(find.text('Browse categories'), findsOneWidget);
-        expect(find.byKey(const Key('home_work_hire_card')), findsNothing);
-        expect(
-          find.text('Browse all product categories to find what you need.'),
-          findsNothing,
-        );
+        expect(find.text('Shop Smart, Live Better'), findsOneWidget);
+        expect(find.byKey(const Key('home_work_hire_card')), findsOneWidget);
 
         await _tapNav(tester, 'Categories');
-        expect(_selectedIndex(tester), 3);
+        expect(_selectedIndex(tester), 1);
         expect(find.byType(HomeScreen), findsOneWidget);
-        expect(find.byType(CategoryBrowseScreen), findsOneWidget);
         expect(find.byType(AppBar), findsOneWidget);
-        expect(find.text('Browse categories'), findsNothing);
-        expect(find.byKey(const Key('home_work_hire_card')), findsNothing);
-        expect(
-          find.text('Browse all product categories to find what you need.'),
-          findsOneWidget,
-        );
+        expect(find.text('Popular Products'), findsOneWidget);
         expect(find.text('Vegetables'), findsOneWidget);
         expect(find.text('Fruits'), findsOneWidget);
         expect(harness.categoryRepo.getCategoriesCalls, 1);
         expect(_homeCanPop(tester), isFalse);
 
-        // Categories -> product list -> product detail -> back chain.
         await tester.tap(find.text('Vegetables'));
         await tester.pumpAndSettle();
         expect(find.byType(ProductListScreen), findsOneWidget);
@@ -1084,33 +1096,20 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
 
-        // Returned to Categories inside the same HomeScreen instance.
         expect(find.byType(HomeScreen), findsOneWidget);
         expect(find.byType(ProductListScreen), findsNothing);
-        expect(_selectedIndex(tester), 3);
-        expect(
-          find.text('Browse all product categories to find what you need.'),
-          findsOneWidget,
-        );
-        expect(find.byKey(const Key('home_work_hire_card')), findsNothing);
+        expect(_selectedIndex(tester), 1);
+        expect(find.text('Popular Products'), findsOneWidget);
         expect(find.text('Vegetables'), findsOneWidget);
         expect(harness.categoryRepo.getCategoriesCalls, 1);
 
-        // System back on Categories returns to Home without popping the app.
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(find.byType(HomeScreen), findsOneWidget);
         expect(_selectedIndex(tester), 0);
-        expect(find.text('Browse categories'), findsOneWidget);
-        expect(find.byKey(const Key('home_work_hire_card')), findsNothing);
-        expect(
-          find.text('Browse all product categories to find what you need.'),
-          findsNothing,
-        );
-        expect(find.byType(CategoryBrowseScreen), findsOneWidget);
+        expect(find.text('Shop Smart, Live Better'), findsOneWidget);
         expect(harness.categoryRepo.getCategoriesCalls, 1);
         expect(harness.router.canPop(), isFalse);
-        expect(_homeCanPop(tester), isTrue);
         expect(tester.takeException(), isNull);
       },
     );
@@ -1120,7 +1119,12 @@ void main() {
       (WidgetTester tester) async {
         await _pumpStore(tester);
 
-        await tester.tap(find.text('Fruits'));
+        final Finder fruitCard = find.byKey(
+          const Key('category_card_cat-fruit'),
+        );
+        await tester.ensureVisible(fruitCard);
+        await tester.pumpAndSettle();
+        await tester.tap(fruitCard);
         await tester.pumpAndSettle();
         expect(find.byType(ProductListScreen), findsOneWidget);
         expect(find.text('Apple'), findsOneWidget);
@@ -1137,40 +1141,38 @@ void main() {
 
         expect(find.byType(HomeScreen), findsOneWidget);
         expect(_selectedIndex(tester), 0);
-        expect(find.text('Browse categories'), findsOneWidget);
-        expect(find.byKey(const Key('home_work_hire_card')), findsNothing);
+        expect(find.text('Shop Smart, Live Better'), findsOneWidget);
+        expect(find.byKey(const Key('home_work_hire_card')), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
 
-    testWidgets('My Orders, Settings and Sign out top actions are preserved', (
+    testWidgets('Menu preserves My Orders, Settings, and Sign out actions', (
       WidgetTester tester,
     ) async {
       final _StoreHarness harness = await _pumpStore(tester);
 
       final Finder appBar = find.byType(AppBar);
       expect(appBar, findsOneWidget);
-      for (final String tooltip in <String>[
-        'My orders',
-        'Cart',
-        'Sign out',
-        'Settings',
-      ]) {
+      for (final String tooltip in <String>['Menu', 'Cart']) {
         expect(
           find.descendant(of: appBar, matching: find.byTooltip(tooltip)),
           findsOneWidget,
         );
       }
-      expect(
-        find.descendant(
-          of: appBar,
-          matching: find.byIcon(Icons.receipt_long_outlined),
-        ),
-        findsOneWidget,
-      );
 
-      // Original top AppBar My orders action still opens OrdersScreen.
-      await tester.tap(find.byTooltip('My orders'));
+      await _openMenu(tester);
+      for (final String key in <String>[
+        'home_menu_orders',
+        'home_menu_notifications',
+        'home_menu_work_hire',
+        'home_menu_settings',
+        'home_menu_sign_out',
+      ]) {
+        expect(find.byKey(Key(key)), findsOneWidget);
+      }
+
+      await tester.tap(find.byKey(const Key('home_menu_orders')));
       await tester.pumpAndSettle();
       expect(find.byType(OrdersScreen), findsOneWidget);
       expect(find.text('My Orders'), findsOneWidget);
@@ -1180,8 +1182,8 @@ void main() {
       expect(find.byType(HomeScreen), findsOneWidget);
       expect(_selectedIndex(tester), 0);
 
-      // Settings is pushed from Home and has a working AppBar back button.
-      await tester.tap(find.byTooltip('Settings'));
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('home_menu_settings')));
       await tester.pumpAndSettle();
       expect(find.byType(SettingsScreen), findsOneWidget);
       expect(find.byType(HomeScreen, skipOffstage: false), findsOneWidget);
@@ -1199,10 +1201,9 @@ void main() {
         AppRoutes.home,
       );
       expect(_selectedIndex(tester), 0);
-      expect(find.byKey(const Key('home_work_hire_card')), findsNothing);
 
-      // Android system back from Settings returns to Home.
-      await tester.tap(find.byTooltip('Settings'));
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('home_menu_settings')));
       await tester.pumpAndSettle();
       expect(find.byType(SettingsScreen), findsOneWidget);
       await tester.binding.handlePopRoute();
@@ -1216,13 +1217,13 @@ void main() {
       expect(_selectedIndex(tester), 0);
       expect(tester.takeException(), isNull);
 
-      // Sign out still clears auth and returns to login.
       final _StoreHarness secondHarness = await _pumpStore(tester);
       expect(
         secondHarness.router.routerDelegate.currentConfiguration.uri.path,
         AppRoutes.home,
       );
-      await tester.tap(find.byTooltip('Sign out'));
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const Key('home_menu_sign_out')));
       await tester.pumpAndSettle();
       expect(find.text('Login route'), findsOneWidget);
       expect(
@@ -1259,7 +1260,6 @@ void main() {
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(_selectedIndex(tester), 0);
 
-      // Direct Settings route also handles Android system back to Home.
       final _StoreHarness secondHarness = await _pumpStore(
         tester,
         initialLocation: AppRoutes.settings,
@@ -1276,68 +1276,55 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-      'narrow screens render without overflow for four or three destinations',
-      (WidgetTester tester) async {
-        const Size small = Size(320, 568);
-        await _pumpStore(tester, size: small, textScale: 1.3);
+    testWidgets('narrow screens render without overflow across tabs', (
+      WidgetTester tester,
+    ) async {
+      const Size small = Size(320, 568);
+      await _pumpStore(tester, size: small, textScale: 1.3);
 
-        expect(tester.takeException(), isNull);
+      expect(tester.takeException(), isNull);
+      expect(
+        tester
+            .getSize(find.byKey(const Key('home_bottom_navigation_bar')))
+            .width,
+        320,
+      );
+      for (final String key in <String>[
+        'bottom_nav_home',
+        'bottom_nav_categories',
+        'bottom_nav_wishlist',
+        'bottom_nav_account',
+      ]) {
         expect(
-          tester
-              .getSize(find.byKey(const Key('home_bottom_navigation_bar')))
-              .width,
-          320,
+          tester.getSize(find.byKey(Key(key))).width,
+          moreOrLessEquals(320 / 4),
         );
-        for (final String key in <String>[
-          'bottom_nav_home',
-          'bottom_nav_work_hire',
-          'bottom_nav_cart',
-          'bottom_nav_categories',
-        ]) {
-          expect(
-            tester.getSize(find.byKey(Key(key))).width,
-            moreOrLessEquals(320 / 4),
-          );
-        }
+      }
 
-        await _tapNav(tester, 'Categories');
-        expect(tester.takeException(), isNull);
-        expect(_selectedIndex(tester), 3);
+      await _tapNav(tester, 'Categories');
+      expect(tester.takeException(), isNull);
+      expect(_selectedIndex(tester), 1);
 
-        await _tapNav(tester, 'Home');
-        expect(tester.takeException(), isNull);
-        expect(_selectedIndex(tester), 0);
+      await tester.tap(find.text('Vegetables'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProductListScreen), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, -240));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
 
-        await _pumpStore(
-          tester,
-          workerHiringEnabled: false,
-          size: small,
-          textScale: 1.3,
-        );
-        expect(tester.takeException(), isNull);
-        expect(_navigationBar(tester).destinations.length, 3);
-        for (final String key in <String>[
-          'bottom_nav_home',
-          'bottom_nav_cart',
-          'bottom_nav_categories',
-        ]) {
-          expect(
-            tester.getSize(find.byKey(Key(key))).width,
-            moreOrLessEquals(320 / 3),
-          );
-        }
-        expect(
-          tester
-              .getSize(find.byKey(const Key('home_bottom_navigation_bar')))
-              .width,
-          320,
-        );
+      await _tapNav(tester, 'Wishlist');
+      expect(tester.takeException(), isNull);
+      expect(_selectedIndex(tester), 2);
 
-        await _tapNav(tester, 'Categories');
-        expect(_selectedIndex(tester), 2);
-        expect(tester.takeException(), isNull);
-      },
-    );
+      await _tapNav(tester, 'Account');
+      expect(tester.takeException(), isNull);
+      expect(_selectedIndex(tester), 3);
+
+      await _tapNav(tester, 'Home');
+      expect(tester.takeException(), isNull);
+      expect(_selectedIndex(tester), 0);
+    });
   });
 }
